@@ -4,6 +4,7 @@
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import Languages from '@lucide/svelte/icons/languages';
   import Copy from '@lucide/svelte/icons/copy';
+  import Download from '@lucide/svelte/icons/download';
   import AtSign from '@lucide/svelte/icons/at-sign';
   import List from '@lucide/svelte/icons/list';
   import Flag from '@lucide/svelte/icons/flag';
@@ -43,6 +44,7 @@
   import {autoTitle, chottoBodyToEditorHtml, chottoBodyToPlainText, longPostDeleteTargets, parseChottoBody, readChottoRef} from "$lib/chotto/chotto";
   import {fetchChottoArticle} from "$lib/chotto/mochottApi";
   import {getPollUrl} from "$lib/components/post/embedUtil";
+  import {getDownBlueUrl, hasDownloadableMedia} from "$lib/components/post/downBlue";
   import {mergeSourceColor} from "$lib/merge/mergePalette";
   import {refreshSignal} from "$lib/refreshSignal.svelte";
   import {feedSeenAttachment} from "$lib/feedInteractions";
@@ -206,6 +208,12 @@
             }, () => {
                 toast.error($_('failed_copy'));
             });
+
+        isMenuOpen = false;
+    }
+
+    function openDownBlue() {
+        window.open(getDownBlueUrl(data.post), '_blank', 'noopener');
 
         isMenuOpen = false;
     }
@@ -709,6 +717,15 @@
                 {$_('copy_url')}
               </button>
             </li>
+
+            {#if hasDownloadableMedia(data.post?.embed)}
+              <li class="timeline-menu-list__item timeline-menu-list__item--download-down-blue">
+                <button class="timeline-menu-list__button" onclick={openDownBlue}>
+                  <Download size="18" color="var(--text-color-1)"></Download>
+                  {$_('download_down_blue')}
+                </button>
+              </li>
+            {/if}
 
             <li class="timeline-menu-list__item timeline-menu-list__item--copy-handle">
               <button class="timeline-menu-list__button" onclick={sendMention}>
