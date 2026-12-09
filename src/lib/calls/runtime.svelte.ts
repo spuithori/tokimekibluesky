@@ -165,6 +165,7 @@ export class CallSession {
     readonly agent: Agent;
     readonly client: BluelinesClient;
     connection = $state<ConnectionState>('idle');
+    opening = $state(false);
     self = $state.raw<SelfState | null>(null);
     presence = $state.raw<PresenceEntry[]>([]);
     active = $state.raw<LiveCall | null>(null);
@@ -209,13 +210,19 @@ export class CallSession {
     connect(): Promise<void> {
         const connection = untrack(() => this.connection);
         if (connection !== 'idle' && connection !== 'closed') return this.#connecting ?? Promise.resolve();
-        this.#connecting ??= this.client.connect()
-            .then(() => {
-                this.self = this.client.self;
-                this.#present(this.client.presence);
-            })
-            .catch((error) => calls.fail(this, error))
-            .finally(() => { this.#connecting = null; });
+        if (!this.#connecting) {
+            this.opening = true;
+            this.#connecting = this.client.connect()
+                .then(() => {
+                    this.self = this.client.self;
+                    this.#present(this.client.presence);
+                })
+                .catch((error) => calls.fail(this, error))
+                .finally(() => {
+                    this.#connecting = null;
+                    this.opening = false;
+                });
+        }
         return this.#connecting;
     }
 
@@ -372,8 +379,10 @@ class Calls {
         return task;
     }
 
-    enable(agent: Agent): Promise<CallSession | null> {
-        return this.#start(agent, true);
+    async enable(agent: Agent): Promise<CallSession | null> {
+        const session = await this.#start(agent, true);
+        await session?.connect();
+        return session;
     }
 
     async #start(agent: Agent, agree: boolean): Promise<CallSession | null> {
@@ -390,7 +399,7 @@ class Calls {
             const index = stopped.indexOf(did);
             if (index >= 0) stopped.splice(index, 1);
             if (!accounts.includes(did)) accounts.push(did);
-            await session.connect();
+            session.connect();
             return session;
         } catch (error) {
             if (agree) this.fail(null, error);
@@ -455,6 +464,7 @@ class Calls {
             return;
         }
         try {
+            await session.connect();
             await session.client.call(dids);
         } catch (error) {
             this.fail(session, error);

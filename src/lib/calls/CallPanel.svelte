@@ -178,8 +178,8 @@
                 </Menu>
             </div>
 
-            {#if session.connection === 'connecting' || session.connection === 'reconnecting'}
-                <p class="call-self__connection">{$_(`call_${session.connection}`)}</p>
+            {#if session.opening || session.connection === 'reconnecting'}
+                <p class="call-self__connection">{$_(session.connection === 'reconnecting' ? 'call_reconnecting' : 'call_connecting')}</p>
             {/if}
         </div>
 

@@ -14,6 +14,8 @@ interface FakeClient {
     on: (event: string, listener: Listener) => () => void;
     emit: (event: string, value: unknown) => void;
     connect: ReturnType<typeof vi.fn>;
+    call: ReturnType<typeof vi.fn>;
+    finishConnect: () => void;
     destroy: ReturnType<typeof vi.fn>;
     getConsent: ReturnType<typeof vi.fn>;
     giveConsent: ReturnType<typeof vi.fn>;
@@ -25,6 +27,7 @@ const sdk = vi.hoisted(() => ({
     clients: new Map<string, FakeClient>(),
     agreed: new Set<string>(),
     failing: new Set<string>(),
+    held: new Set<string>(),
 }));
 
 vi.mock('@bluelines-stream/sdk', () => {
@@ -52,9 +55,12 @@ vi.mock('@bluelines-stream/sdk', () => {
             emit(event, value) {
                 for (const listener of listeners.get(event) ?? []) listener(value);
             },
+            finishConnect: () => {},
             connect: vi.fn(async () => {
+                if (sdk.held.has(did)) await new Promise<void>((resolve) => { client.finishConnect = resolve; });
                 client.emit('connection', 'connected');
             }),
+            call: vi.fn(async () => ({})),
             destroy: vi.fn(),
             getConsent: vi.fn(async () => {
                 if (sdk.failing.has(did)) throw new Error('offline');
@@ -101,6 +107,7 @@ describe('calls runtime', () => {
         sdk.clients.clear();
         sdk.agreed.clear();
         sdk.failing.clear();
+        sdk.held.clear();
         vi.mocked(toast.error).mockClear();
     });
 
@@ -117,6 +124,25 @@ describe('calls runtime', () => {
             expect(client.giveConsent).not.toHaveBeenCalled();
             expect(client.connect).toHaveBeenCalledTimes(1);
             expect(settingsStore.calls.accounts).toEqual([ME]);
+        });
+
+        it('does not wait for the connection before answering', async () => {
+            sdk.agreed.add(ME);
+            sdk.held.add(ME);
+            const { agent } = makeAgent(ME);
+
+            const session = (await calls.resume(agent))!;
+            const client = sdk.clients.get(ME)!;
+
+            expect(settingsStore.calls.accounts).toEqual([ME]);
+            expect(session.opening).toBe(true);
+            expect(session.connection).toBe('idle');
+
+            client.finishConnect();
+            await session.connect();
+
+            expect(session.opening).toBe(false);
+            expect(session.connection).toBe('connected');
         });
 
         it('leaves nothing behind when the server has no consent', async () => {
@@ -208,6 +234,25 @@ describe('calls runtime', () => {
             expect(settingsStore.calls.accounts).toEqual([]);
             expect(client.destroy).toHaveBeenCalledTimes(1);
             expect(calls.sessions.has(ME)).toBe(false);
+        });
+    });
+
+    describe('call', () => {
+        it('places the call only after the connection is up', async () => {
+            sdk.agreed.add(ME);
+            sdk.held.add(ME);
+            const { agent } = makeAgent(ME);
+            await calls.resume(agent);
+            const client = sdk.clients.get(ME)!;
+
+            const placing = calls.call(agent, ['did:plc:aaa']);
+            await Promise.resolve();
+            expect(client.call).not.toHaveBeenCalled();
+
+            client.finishConnect();
+            await placing;
+
+            expect(client.call).toHaveBeenCalledWith(['did:plc:aaa']);
         });
     });
 

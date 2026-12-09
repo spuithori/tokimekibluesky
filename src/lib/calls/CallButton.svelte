@@ -40,20 +40,24 @@
         if (!enabled) {
             checking = true;
             const { calls } = await import('./runtime.svelte');
-            const resumed = await calls.resume(_agent);
-            checking = false;
-            if (resumed) return begin();
-            consenting = true;
-            return;
+            if (!(await calls.resume(_agent))) {
+                checking = false;
+                consenting = true;
+                return;
+            }
         }
-        const { calls } = runtime ?? await load();
-        calls.call(_agent, dids);
+        await begin();
     }
 
     async function begin() {
         consenting = false;
-        const [{ calls }] = await Promise.all([load(), loadCallHost()]);
-        calls.call(_agent, dids);
+        checking = true;
+        try {
+            const [{ calls }] = await Promise.all([load(), loadCallHost()]);
+            await calls.call(_agent, dids);
+        } finally {
+            checking = false;
+        }
     }
 </script>
 
