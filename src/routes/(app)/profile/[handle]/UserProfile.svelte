@@ -2,6 +2,9 @@
     import Database from '@lucide/svelte/icons/database';
   import {_} from 'tokimeki-i18n';
   import {agent, settings} from '$lib/stores';
+  import {loadCallStatus} from '$lib/calls/load';
+  import {CALL_DEVICE} from '$lib/calls/constants';
+  import {settingsStore} from '$lib/settings/settings.svelte';
   import {goto} from '$app/navigation';
   import {formatDate} from '$lib/dateFormat';
   import { fade } from 'svelte/transition';
@@ -448,6 +451,14 @@
 
                   {#if (edit || profile.displayName)}
                     <p class="profile-handle">@{profile.handle}</p>
+                  {/if}
+
+                  {#if (!edit && !isLabeler && _agent && profile.did !== _agent.did() && settingsStore.calls.accounts.includes(_agent.did()) && atmosphere?.has(CALL_DEVICE))}
+                    {#await loadCallStatus() then { default: ProfileCallStatus }}
+                      {#key profile.did}
+                        <ProfileCallStatus {_agent} did={profile.did}></ProfileCallStatus>
+                      {/key}
+                    {/await}
                   {/if}
 
                   {#if ($settings?.general.devMode)}

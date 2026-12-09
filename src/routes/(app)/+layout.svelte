@@ -2,6 +2,7 @@
     import { findPageScrollRoot } from "$lib/components/virtual/scroll-helpers";
     import { _, locale, setLocale } from "tokimeki-i18n";
     import { settingsStore } from "$lib/settings/settings.svelte";
+    import { loadCallHost } from "$lib/calls/load";
     import { intlRelativeTimeFormatState } from "$lib/classes/intlRelativeTimeFormatState.svelte";
     import "../styles.css";
     import {
@@ -462,6 +463,12 @@
 
             {#if !$settings?.general?.disableChat}
                 <ChatUpdateObserver></ChatUpdateObserver>
+            {/if}
+
+            {#if settingsStore.calls.accounts.length}
+                {#await loadCallHost() then { default: CallHost }}
+                    <CallHost></CallHost>
+                {/await}
             {/if}
         {/if}
 

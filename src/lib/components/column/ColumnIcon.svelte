@@ -17,6 +17,7 @@
     import MessagesSquare from '@lucide/svelte/icons/messages-square';
     import BookType from '@lucide/svelte/icons/book-type';
     import Combine from '@lucide/svelte/icons/combine';
+    import Phone from '@lucide/svelte/icons/phone';
 
     interface Props {
         type?: string;
@@ -65,4 +66,6 @@
     <BookType {color} {strokeWidth} />
 {:else if type === "merge"}
     <Combine {color} {strokeWidth} />
+{:else if type === "call"}
+    <Phone {color} {strokeWidth} />
 {/if}

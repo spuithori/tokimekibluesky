@@ -11,6 +11,7 @@
     _agent?: any;
     isDisabled?: boolean;
     style?: string;
+    onselect?: (agent: Agent) => void;
   }
 
   let { _agent, isDisabled = false, onselect }: Props = $props();
@@ -62,7 +63,7 @@
               {agent}
               {key}
               isCurrent={agent.handle() === _agent.handle()}
-              onselect={() => {onselect(agent)}}
+              onselect={() => {onselect?.(agent)}}
             ></AvatarAgentsSelectorModalItem>
           {/if}
         {/each}

@@ -4,10 +4,13 @@
     import Menu from "$lib/components/ui/Menu.svelte";
     import ConvoAvatar from "$lib/components/chat/ConvoAvatar.svelte";
     import { CHAT_PROXY } from "$lib/components/chat/chatConst";
+    import { settingsStore } from "$lib/settings/settings.svelte";
+    import { loadCallButton, peersUseCalls } from "$lib/calls/load";
     import { chatErrorKey } from "$lib/components/chat/chatErrors";
     import {
         getConvoMemberCount,
         getConvoName,
+        getOtherMembers,
         isConvoLocked,
         isGroupConvo,
     } from "$lib/components/chat/convoUtil";
@@ -31,6 +34,13 @@
     const myDid = $derived(_agent?.did?.());
     const name = $derived(getConvoName(convo, myDid));
     const isGroup = $derived(isGroupConvo(convo));
+    const callKey = $derived.by(() => {
+        if (!settingsStore.calls.accounts.includes(myDid)) return '';
+        const dids = getOtherMembers(convo, myDid).map((member) => member.did);
+        return dids.length <= 3 ? dids.join(',') : '';
+    });
+    const callDids = $derived(callKey ? callKey.split(',') : []);
+    const callable = $derived(callDids.length ? peersUseCalls(callDids) : null);
 
     async function toggleMute() {
         isMenuOpen = false;
@@ -112,6 +122,18 @@
     </div>
 
     <div class="chat-header__menu">
+        {#if callable}
+            {#await callable then usable}
+                {#if usable}
+                    {#await loadCallButton() then { default: CallButton }}
+                        {#key convo.id}
+                            <CallButton {_agent} dids={callDids} variant="chat"></CallButton>
+                        {/key}
+                    {/await}
+                {/if}
+            {/await}
+        {/if}
+
         <Menu bind:isMenuOpen>
             {#snippet content()}
                 <ul class="timeline-menu-list">

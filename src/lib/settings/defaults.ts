@@ -184,6 +184,11 @@ export function createDefaultSettings(): Settings {
         explorer: {
             visual: true,
         },
+        calls: {
+            accounts: [],
+            stopped: [],
+            incoming: 'center',
+        },
         langFilter: [],
         version: CURRENT_VERSION,
     };

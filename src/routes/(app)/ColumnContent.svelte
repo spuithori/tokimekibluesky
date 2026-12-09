@@ -9,6 +9,7 @@
     import Timeline from "./Timeline.svelte";
     import ColumnAgentMissing from "$lib/components/column/ColumnAgentMissing.svelte";
     import { getColumnState } from "$lib/classes/columnState.svelte";
+    import { loadCallColumn } from "$lib/calls/load";
 
     interface Props {
         index: number;
@@ -51,6 +52,10 @@
         <BookmarkTimeline {index} {_agent} {isJunk} {unique}></BookmarkTimeline>
     {:else if column?.algorithm?.type === 'mochottTimeline' || column?.algorithm?.type === 'networkFeed'}
         <MochottTimeline {index} {_agent} {isJunk} {unique}></MochottTimeline>
+    {:else if column?.algorithm?.type === 'call'}
+        {#await loadCallColumn() then { default: CallColumn }}
+            <CallColumn {_agent}></CallColumn>
+        {/await}
     {:else}
         <Timeline {index} {_agent} {isJunk} {unique} {isTopScrolling}></Timeline>
     {/if}

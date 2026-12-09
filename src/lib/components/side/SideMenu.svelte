@@ -26,6 +26,7 @@
     import Clapperboard from '@lucide/svelte/icons/clapperboard';
     import Layers from '@lucide/svelte/icons/layers';
     import Database from '@lucide/svelte/icons/database';
+    import Phone from '@lucide/svelte/icons/phone';
     import ArrowRight from '@lucide/svelte/icons/arrow-right';
     import { atmospherePresets } from '$lib/atmosphere/presets';
     import { publishState } from '$lib/classes/publishState.svelte';
@@ -174,6 +175,8 @@
             <Clapperboard size="18" color="var(--nav-secondary-icon-color)"></Clapperboard>
           {:else if (item === 'viewer')}
             <Database size="18" color="var(--nav-secondary-icon-color)"></Database>
+          {:else if (item === 'call')}
+            <Phone size="18" color="var(--nav-secondary-icon-color)"></Phone>
           {/if}
 
           <button class="side-items-list__button" onclick={() => {onaction(item)}}>

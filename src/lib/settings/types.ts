@@ -176,6 +176,12 @@ export interface ExplorerSettings {
     visual: boolean;
 }
 
+export interface CallsSettings {
+    accounts: string[];
+    stopped: string[];
+    incoming: 'center' | 'compact';
+}
+
 export interface Settings {
     general: GeneralSettings;
     design: DesignSettings;
@@ -188,6 +194,7 @@ export interface Settings {
     support: SupportSettings;
     mochottPrompt: MochottPromptSettings;
     explorer: ExplorerSettings;
+    calls: CallsSettings;
     langFilter: string[];
     version: number;
 }

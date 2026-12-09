@@ -26,6 +26,7 @@ type timelineOpt = {
 
 export class Agent {
     public xrpc: XrpcClient;
+    public fetchHandler: FetchHandler;
     public isOAuth: boolean;
     private _did: string;
     private _handle?: string;
@@ -46,6 +47,7 @@ export class Agent {
         appViewProxy?: string;
     }) {
         this.xrpc = new XrpcClient(opts.fetchHandler, opts.appViewProxy);
+        this.fetchHandler = opts.fetchHandler;
         this._did = opts.did;
         this._handle = opts.handle;
         this._service = opts.service;
