@@ -19,6 +19,7 @@
     "call_pick_cancel": "やめる",
     "call_pick_left": "あと {count} 人選べます",
     "call_pick_call": "{count} 人にかける",
+    "call_list_title": "一覧に表示する相手",
     "call_list_empty": "表示できる相手がいません",
     "call_menu": "通話の設定",
     "call_incoming_title": "着信の表示",

@@ -188,6 +188,7 @@ export function createDefaultSettings(): Settings {
             accounts: [],
             stopped: [],
             incoming: 'center',
+            list: 'following-or-follower',
         },
         langFilter: [],
         version: CURRENT_VERSION,

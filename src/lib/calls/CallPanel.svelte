@@ -39,7 +39,7 @@
     const canCall = $derived(session?.connection === 'connected' && !calls.busy);
 
     const groups = $derived.by(() => {
-        const list = session?.presence ?? [];
+        const list = session?.listed ?? [];
         const sections: Array<{ id: CallMode; people: PresenceEntry[] }> = [
             { id: 'callme', people: list.filter((entry) => entry.state === 'callme') },
             { id: 'available', people: list.filter((entry) => entry.state !== 'callme' && entry.state !== 'offline') },
@@ -48,7 +48,7 @@
         return sections.filter((section) => section.people.length);
     });
 
-    const pickable = $derived((session?.presence ?? []).filter((entry) => entry.state !== 'offline').length > 1);
+    const pickable = $derived((session?.listed ?? []).filter((entry) => entry.state !== 'offline').length > 1);
 
     function commitNote() {
         if (draft === null || !session) return;
@@ -138,6 +138,27 @@
                                     >
                                         <span class="menu-check">
                                             {#if session.self?.allowIncoming === choice}
+                                                <Check size={18} color="var(--primary-color)"></Check>
+                                            {/if}
+                                        </span>
+                                        {$_(`call_allow_${choice}`)}
+                                    </button>
+                                </li>
+                            {/each}
+
+                            <li class="timeline-menu-list__item call-menu-heading">{$_('call_list_title')}</li>
+
+                            {#each ALLOW_CHOICES as choice (choice)}
+                                <li class="timeline-menu-list__item">
+                                    <button
+                                        class="timeline-menu-list__button"
+                                        onclick={() => {
+                                            isMenuOpen = false;
+                                            settingsStore.calls.list = choice;
+                                        }}
+                                    >
+                                        <span class="menu-check">
+                                            {#if settingsStore.calls.list === choice}
                                                 <Check size={18} color="var(--primary-color)"></Check>
                                             {/if}
                                         </span>
@@ -263,7 +284,7 @@
                     </button>
                 </div>
             {/if}
-        {:else if session.connection === 'connected'}
+        {:else if session.connection === 'connected' && !session.sorting}
             <p class="call-panel__empty">{$_('call_list_empty')}</p>
         {/if}
     </div>

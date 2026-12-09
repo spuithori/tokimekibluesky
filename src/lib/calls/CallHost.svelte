@@ -32,7 +32,7 @@
     const candidates = $derived.by(() => {
         if (!open || !adding || !current) return [];
         const inCall = new Set(current.people.map((person) => person.did));
-        return current.session.presence.filter((entry) => online(entry) && !inCall.has(entry.did));
+        return current.session.listed.filter((entry) => online(entry) && !inCall.has(entry.did));
     });
 
     const faces = $derived(current ? current.people.filter((person) => person.state !== 'left').slice(0, 3) : []);

@@ -43,7 +43,7 @@
     "type": "module",
     "dependencies": {
         "@atpassport/client": "^0.2.3",
-        "@bluelines-stream/sdk": "0.0.1",
+        "@bluelines-stream/sdk": "0.0.5",
         "@emoji-mart/data": "^1.2.1",
         "@fontsource-variable/inter": "^5.2.5",
         "@fontsource-variable/murecho": "^5.2.5",

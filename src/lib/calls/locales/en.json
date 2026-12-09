@@ -19,6 +19,7 @@
     "call_pick_cancel": "Cancel",
     "call_pick_left": "You can pick {count} more",
     "call_pick_call": "Call {count}",
+    "call_list_title": "Who appears in the list",
     "call_list_empty": "Nobody to show",
     "call_menu": "Call settings",
     "call_incoming_title": "Incoming call display",

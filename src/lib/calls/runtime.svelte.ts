@@ -32,6 +32,25 @@ export interface CallProfile {
     avatar?: string;
 }
 
+export type CallRelation = 'mutual' | 'follows' | 'none' | 'hidden';
+
+interface Viewer {
+    following?: string;
+    followedBy?: string;
+    muted?: boolean;
+    mutedByList?: unknown;
+    blocking?: string;
+    blockedBy?: boolean;
+    blockingByList?: unknown;
+}
+
+function relate(viewer: Viewer | undefined): CallRelation {
+    if (!viewer) return 'none';
+    if (viewer.muted || viewer.mutedByList || viewer.blocking || viewer.blockedBy || viewer.blockingByList) return 'hidden';
+    if (viewer.following && viewer.followedBy) return 'mutual';
+    return viewer.following || viewer.followedBy ? 'follows' : 'none';
+}
+
 export interface CallPerson {
     did: string;
     state: ParticipantState;
@@ -171,6 +190,17 @@ export class CallSession {
     active = $state.raw<LiveCall | null>(null);
     waiting = $state.raw<LiveCall | null>(null);
     readonly peers = new SvelteMap<string, PresenceView>();
+    readonly relations = new SvelteMap<string, CallRelation>();
+    listed = $derived.by(() => {
+        const filter = settingsStore.calls.list;
+        return this.presence.filter((entry) => {
+            const relation = this.relations.get(entry.did);
+            if (!relation || relation === 'hidden') return false;
+            return filter === 'all' || relation === 'mutual' || (filter !== 'mutuals' && relation === 'follows');
+        });
+    });
+    sorting = $derived(this.presence.some((entry) => !this.relations.has(entry.did)));
+    #asked = new Set<string>();
     #offs: Array<() => void>;
     #connecting: Promise<void> | null = null;
     #watched = new Map<string, number>();
@@ -202,7 +232,7 @@ export class CallSession {
         if (!live) {
             live = new LiveCall(this, raw);
             this.#lives.set(raw, live);
-            calls.want(this.agent, raw.kind === 'group' ? raw.members : [raw.peer]);
+            this.#want(raw.kind === 'group' ? raw.members : [raw.peer]);
         }
         return live;
     }
@@ -235,7 +265,28 @@ export class CallSession {
         if (!this.#lists.size) return;
         const lists = [...this.#lists];
         const dids = untrack(() => this.presence).filter((entry) => lists.some((list) => list.include(entry))).map((entry) => entry.did);
-        calls.want(this.agent, dids);
+        this.#want(dids);
+    }
+
+    #want(dids: string[]) {
+        const missing = dids.filter((did) => !this.#asked.has(did));
+        if (!missing.length) return;
+        for (const did of missing) this.#asked.add(did);
+        for (let i = 0; i < missing.length; i += PROFILE_CHUNK) {
+            const actors = missing.slice(i, i + PROFILE_CHUNK);
+            this.agent.xrpc.get('app.bsky.actor.getProfiles', { actors }).then((res) => {
+                for (const profile of res?.profiles ?? []) {
+                    calls.profiles.set(profile.did, { did: profile.did, handle: profile.handle, displayName: profile.displayName, avatar: profile.avatar });
+                    this.relations.set(profile.did, relate(profile.viewer));
+                }
+                for (const did of actors) if (!this.relations.has(did)) this.relations.set(did, 'none');
+            }).catch(() => {
+                for (const did of actors) {
+                    this.#asked.delete(did);
+                    if (!this.relations.has(did)) this.relations.set(did, 'none');
+                }
+            });
+        }
     }
 
     list(include: (entry: PresenceEntry) => boolean = () => true): () => void {
@@ -305,6 +356,7 @@ export class CallSession {
         try {
             await this.client.setAllowIncoming(value);
         } catch (error) {
+            if (error instanceof BluelinesError && error.code === 'request_failed') return;
             calls.fail(this, error);
         }
     }
@@ -313,7 +365,6 @@ export class CallSession {
 class Calls {
     readonly sessions = new SvelteMap<string, CallSession>();
     readonly profiles = new SvelteMap<string, CallProfile>();
-    #asked = new Set<string>();
     #pending = new Set<string>();
     #resuming = new Map<string, Promise<CallSession | null>>();
 
@@ -438,22 +489,6 @@ class Calls {
     nameOf(did: string): string {
         const profile = this.profiles.get(did);
         return profile?.displayName || profile?.handle || '';
-    }
-
-    want(agent: Agent, dids: string[]) {
-        const missing = dids.filter((did) => !this.#asked.has(did));
-        if (!missing.length) return;
-        for (const did of missing) this.#asked.add(did);
-        for (let i = 0; i < missing.length; i += PROFILE_CHUNK) {
-            const actors = missing.slice(i, i + PROFILE_CHUNK);
-            agent.xrpc.get('app.bsky.actor.getProfiles', { actors }).then((res) => {
-                for (const profile of res?.profiles ?? []) {
-                    this.profiles.set(profile.did, { did: profile.did, handle: profile.handle, displayName: profile.displayName, avatar: profile.avatar });
-                }
-            }).catch(() => {
-                for (const did of actors) this.#asked.delete(did);
-            });
-        }
     }
 
     async call(agent: Agent, dids: string[]) {

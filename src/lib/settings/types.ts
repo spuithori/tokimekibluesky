@@ -180,6 +180,7 @@ export interface CallsSettings {
     accounts: string[];
     stopped: string[];
     incoming: 'center' | 'compact';
+    list: 'all' | 'following-or-follower' | 'mutuals';
 }
 
 export interface Settings {

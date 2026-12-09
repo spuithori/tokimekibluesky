@@ -20,6 +20,7 @@ interface FakeClient {
     getConsent: ReturnType<typeof vi.fn>;
     giveConsent: ReturnType<typeof vi.fn>;
     clearStatus: ReturnType<typeof vi.fn>;
+    setAllowIncoming: ReturnType<typeof vi.fn>;
     canAddToCall: () => boolean;
 }
 
@@ -70,6 +71,7 @@ vi.mock('@bluelines-stream/sdk', () => {
                 client.agreed = true;
             }),
             clearStatus: vi.fn(async () => {}),
+            setAllowIncoming: vi.fn(async () => {}),
             canAddToCall: () => false,
         };
         sdk.clients.set(did, client);
@@ -88,9 +90,11 @@ const { toast } = await import('svelte-sonner');
 const ME = 'did:plc:me';
 const SUB = 'did:plc:sub';
 
-function makeAgent(did: string) {
+function makeAgent(did: string, viewers: Record<string, object | null> = {}) {
     const getProfiles = vi.fn(async (_nsid: string, params: { actors: string[] }) => ({
-        profiles: params.actors.map((actor) => ({ did: actor, handle: `${actor.slice(-3)}.test` })),
+        profiles: params.actors
+            .filter((actor) => viewers[actor] !== null)
+            .map((actor) => ({ did: actor, handle: `${actor.slice(-3)}.test`, viewer: viewers[actor] })),
     }));
     const agent = { did: () => did, handle: () => `${did.slice(-3)}.test`, fetchHandler: vi.fn(), xrpc: { get: getProfiles } } as unknown as Agent;
     return { agent, getProfiles };
@@ -256,6 +260,22 @@ describe('calls runtime', () => {
         });
     });
 
+    describe('setAllowIncoming', () => {
+        it('stays quiet when only the public copy of the setting could not be written', async () => {
+            sdk.agreed.add(ME);
+            const session = (await calls.resume(makeAgent(ME).agent))!;
+            const client = sdk.clients.get(ME)!;
+
+            client.setAllowIncoming.mockRejectedValueOnce(new BluelinesError('request_failed'));
+            await session.setAllowIncoming('mutuals');
+            expect(toast.error).not.toHaveBeenCalled();
+
+            client.setAllowIncoming.mockRejectedValueOnce(new BluelinesError('not_connected'));
+            await session.setAllowIncoming('mutuals');
+            expect(toast.error).toHaveBeenCalledTimes(1);
+        });
+    });
+
     describe('sync', () => {
         it('opens every enabled account that is signed in and closes the rest', async () => {
             const me = makeAgent(ME).agent;
@@ -309,6 +329,80 @@ describe('calls runtime', () => {
             release();
             client.emit('presence', [{ did: 'did:plc:ddd', state: 'available' }]);
             expect(getProfiles).toHaveBeenCalledTimes(2);
+        });
+    });
+
+    describe('listed', () => {
+        const FOLLOWING = { following: 'at://me/app.bsky.graph.follow/1' };
+        const FOLLOWED = { followedBy: 'at://them/app.bsky.graph.follow/1' };
+        const MUTUAL = { ...FOLLOWING, ...FOLLOWED };
+        const ROSTER = ['mutual', 'following', 'followed', 'stranger', 'muted', 'blocked', 'gone'].map((name) => ({ did: `did:plc:${name}`, state: 'available' }));
+        const VIEWERS = {
+            'did:plc:mutual': MUTUAL,
+            'did:plc:following': FOLLOWING,
+            'did:plc:followed': FOLLOWED,
+            'did:plc:stranger': {},
+            'did:plc:muted': { ...MUTUAL, muted: true },
+            'did:plc:blocked': { ...MUTUAL, blockedBy: true },
+            'did:plc:gone': null,
+        };
+        const names = (session: { listed: Array<{ did: string }> }) => session.listed.map((entry) => entry.did.slice(8));
+
+        async function listing(did: string, viewers: Record<string, object | null>) {
+            sdk.agreed.add(did);
+            const made = makeAgent(did, viewers);
+            const session = (await calls.resume(made.agent))!;
+            sdk.clients.get(did)!.emit('presence', ROSTER);
+            return { session, ...made };
+        }
+
+        it('narrows the roster by the chosen relationship and always leaves out muted and blocked people', async () => {
+            const { session } = await listing(ME, VIEWERS);
+            session.list();
+            await vi.waitFor(() => expect(session.sorting).toBe(false));
+
+            expect(names(session)).toEqual(['mutual', 'following', 'followed']);
+
+            settingsStore.calls.list = 'mutuals';
+            expect(names(session)).toEqual(['mutual']);
+
+            settingsStore.calls.list = 'all';
+            expect(names(session)).toEqual(['mutual', 'following', 'followed', 'stranger', 'gone']);
+        });
+
+        it('shows nobody until the relationships are known, even when everyone is allowed', async () => {
+            settingsStore.calls.list = 'all';
+            const { session } = await listing(ME, VIEWERS);
+            session.list();
+
+            expect(session.sorting).toBe(true);
+            expect(names(session)).toEqual([]);
+
+            await vi.waitFor(() => expect(session.sorting).toBe(false));
+            expect(names(session)).toHaveLength(5);
+        });
+
+        it('falls back to treating people as strangers when the profiles cannot be fetched, and asks again later', async () => {
+            const { session, getProfiles } = await listing(ME, VIEWERS);
+            getProfiles.mockRejectedValueOnce(new Error('offline'));
+            session.list();
+            await vi.waitFor(() => expect(session.sorting).toBe(false));
+
+            expect(names(session)).toEqual([]);
+
+            sdk.clients.get(ME)!.emit('presence', ROSTER);
+            await vi.waitFor(() => expect(names(session)).toEqual(['mutual', 'following', 'followed']));
+        });
+
+        it('keeps each account\'s own relationship to the same person', async () => {
+            const main = await listing(ME, VIEWERS);
+            const sub = await listing(SUB, { 'did:plc:stranger': MUTUAL });
+            main.session.list();
+            sub.session.list();
+            await vi.waitFor(() => expect(main.session.sorting || sub.session.sorting).toBe(false));
+
+            expect(names(main.session)).toEqual(['mutual', 'following', 'followed']);
+            expect(names(sub.session)).toEqual(['stranger']);
         });
     });
 });
