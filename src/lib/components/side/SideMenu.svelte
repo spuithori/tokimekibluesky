@@ -11,7 +11,6 @@
     import GanttChartSquare from '@lucide/svelte/icons/gantt-chart-square';
     import Heart from '@lucide/svelte/icons/heart';
     import MessageCircleMore from '@lucide/svelte/icons/message-circle-more';
-    import Mic from '@lucide/svelte/icons/mic';
     import PanelBottomOpen from '@lucide/svelte/icons/panel-bottom-open';
     import PanelLeftOpen from '@lucide/svelte/icons/panel-left-open';
     import Pin from '@lucide/svelte/icons/pin';
@@ -169,8 +168,6 @@
             <CircleArrowUp size="18" color="var(--nav-secondary-icon-color)"></CircleArrowUp>
           {:else if (item === 'columns')}
             <Square size="18" color="var(--nav-secondary-icon-color)"></Square>
-          {:else if (item === 'bluecast')}
-            <Mic size="18" color="var(--nav-secondary-icon-color)"></Mic>
           {:else if (item === 'tokmek')}
             <Clapperboard size="18" color="var(--nav-secondary-icon-color)"></Clapperboard>
           {:else if (item === 'viewer')}

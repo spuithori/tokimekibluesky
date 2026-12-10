@@ -10,7 +10,6 @@
   import RefreshCcw from '@lucide/svelte/icons/refresh-ccw';
   import UserRound from '@lucide/svelte/icons/user-round';
   import CircleArrowUp from '@lucide/svelte/icons/circle-arrow-up';
-  import Mic from '@lucide/svelte/icons/mic';
   import Square from '@lucide/svelte/icons/square';
   import TrendingUp from '@lucide/svelte/icons/trending-up';
   import Clapperboard from '@lucide/svelte/icons/clapperboard';
@@ -26,7 +25,6 @@
   import { goto } from "$app/navigation";
   import {getColumnState} from "$lib/classes/columnState.svelte";
   import type {Column} from "$lib/types/column";
-  import SideBluecast from "$lib/components/side/SideBluecast.svelte";
   import SideNotification from "$lib/components/side/SideNotification.svelte";
   import SideColumns from "$lib/components/side/SideColumns.svelte";
   import SideTopic from "$lib/components/side/SideTopic.svelte";
@@ -39,7 +37,6 @@
   let isWorkspaceModalOpen = $state(false);
   let isFeedsModalOpen = $state(false);
   let isNotificationModalOpen = $state(false);
-  let isBluecastModalOpen = $state(false);
   let isColumnsModalOpen = $state(false);
   let isTopicModalOpen = $state(false);
   let isCallModalOpen = $state(false);
@@ -86,9 +83,6 @@
                 // nothing.
             }
             break;
-          case 'bluecast':
-              isBluecastModalOpen = !isBluecastModalOpen
-              break;
           case 'columns':
             isColumnsModalOpen = !isColumnsModalOpen
             break;
@@ -156,8 +150,6 @@
           <RefreshCcw color="var(--nav-secondary-icon-color)" strokeWidth="var(--icon-stroke-width, 2px)"></RefreshCcw>
         {:else if (item === 'scroll-top')}
           <CircleArrowUp color="var(--nav-secondary-icon-color)" strokeWidth="var(--icon-stroke-width, 2px)"></CircleArrowUp>
-        {:else if (item === 'bluecast')}
-          <Mic color="var(--nav-secondary-icon-color)" strokeWidth="var(--icon-stroke-width, 2px)"></Mic>
         {:else if (item === 'columns')}
           <Square color="var(--nav-secondary-icon-color)" strokeWidth="var(--icon-stroke-width, 2px)"></Square>
         {:else if (item === 'tokmek')}
@@ -213,18 +205,6 @@
     </div>
 
     <button class="side-modal__close only-mobile" onclick={() => {isNotificationModalOpen = false}}>
-      <CircleX size="36" color="var(--text-color-1)"></CircleX>
-    </button>
-  </div>
-{/if}
-
-{#if isBluecastModalOpen}
-  <div class="side-modal" data-glass-overlay transition:overlayFly="{{ y: 16, duration: 250 }}" use:clickOutside={{ignoreElement: '.side-nav__button--bluecast'}} onoutclick={() => {isBluecastModalOpen = false}}>
-    <div class="side-modal__content">
-      <SideBluecast></SideBluecast>
-    </div>
-
-    <button class="side-modal__close only-mobile" onclick={() => {isBluecastModalOpen = false}}>
       <CircleX size="36" color="var(--text-color-1)"></CircleX>
     </button>
   </div>
