@@ -25,6 +25,7 @@ function sources(overrides: Partial<CatalogSources> = {}): CatalogSources {
             mochottNotifications: 'mochott notifications',
             allNotifications: 'all notifications',
             networkFeed: 'standard.site',
+            calls: 'Calls',
         },
         ...overrides,
     };

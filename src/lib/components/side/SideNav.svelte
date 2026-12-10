@@ -16,6 +16,7 @@
   import Clapperboard from '@lucide/svelte/icons/clapperboard';
   import Layers from '@lucide/svelte/icons/layers';
   import Database from '@lucide/svelte/icons/database';
+  import Phone from '@lucide/svelte/icons/phone';
   import SideMyFeeds from "$lib/components/side/SideMyFeeds.svelte";
   import { overlayFly } from '$lib/theme/motion';
   import SideMenu from "$lib/components/side/SideMenu.svelte";
@@ -32,6 +33,7 @@
   import {chatState} from "$lib/classes/chatState.svelte";
   import {refreshSignal} from "$lib/refreshSignal.svelte";
   import SideWorkspace from "$lib/components/side/SideWorkspace.svelte";
+  import SideCall from "$lib/components/side/SideCall.svelte";
 
   let { footer = false } = $props();
   let isWorkspaceModalOpen = $state(false);
@@ -40,6 +42,7 @@
   let isBluecastModalOpen = $state(false);
   let isColumnsModalOpen = $state(false);
   let isTopicModalOpen = $state(false);
+  let isCallModalOpen = $state(false);
   let isMenuOpen = $state(false);
   const columnState = getColumnState();
 
@@ -100,6 +103,9 @@
           case 'viewer':
               goto('/atproto-viewer/' + $agent.did());
               break;
+          case 'call':
+              isCallModalOpen = !isCallModalOpen;
+              break;
       }
   }
 
@@ -158,6 +164,8 @@
           <Clapperboard color="var(--nav-secondary-icon-color)" strokeWidth="var(--icon-stroke-width, 2px)"></Clapperboard>
         {:else if (item === 'viewer')}
           <Database color="var(--nav-secondary-icon-color)" strokeWidth="var(--icon-stroke-width, 2px)"></Database>
+        {:else if (item === 'call')}
+          <Phone color="var(--nav-secondary-icon-color)" strokeWidth="var(--icon-stroke-width, 2px)"></Phone>
         {/if}
       </button>
     </li>
@@ -241,6 +249,18 @@
     </div>
 
     <button class="side-modal__close only-mobile" onclick={() => {isTopicModalOpen = false}}>
+      <CircleX size="36" color="var(--text-color-1)"></CircleX>
+    </button>
+  </div>
+{/if}
+
+{#if isCallModalOpen}
+  <div class="side-modal" data-glass-overlay transition:overlayFly="{{ y: 16, duration: 250 }}" use:clickOutside={{ignoreElement: '.side-nav__button--call'}} onoutclick={() => {isCallModalOpen = false}}>
+    <div class="side-modal__content">
+      <SideCall></SideCall>
+    </div>
+
+    <button class="side-modal__close only-mobile" onclick={() => {isCallModalOpen = false}}>
       <CircleX size="36" color="var(--text-color-1)"></CircleX>
     </button>
   </div>
@@ -430,9 +450,10 @@
 
       @media (max-width: 767px) {
           top: auto;
-          bottom: calc(var(--bar-bottom-height, 56px) + 20px);
+          bottom: calc(var(--bar-bottom-height, 56px) + max(20px, var(--side-modal-floor, 0px)));
           left: 16px;
           width: calc(100% - 32px);
+          height: calc(100dvh - var(--side-padding-top, 8px) - var(--side-nav-height, 48px) - 12px - max(20px, var(--side-modal-floor, 0px)));
       }
 
       &__content {

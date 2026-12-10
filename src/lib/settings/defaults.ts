@@ -184,6 +184,12 @@ export function createDefaultSettings(): Settings {
         explorer: {
             visual: true,
         },
+        calls: {
+            accounts: [],
+            stopped: [],
+            incoming: 'center',
+            list: 'following-or-follower',
+        },
         langFilter: [],
         version: CURRENT_VERSION,
     };

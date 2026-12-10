@@ -5,6 +5,8 @@
     import X from '@lucide/svelte/icons/x';
     import { _ } from 'tokimeki-i18n';
     import {agent, settings} from '$lib/stores';
+    import {loadCallButton} from '$lib/calls/load';
+    import {CALL_DEVICE} from '$lib/calls/constants';
     import { page } from '$app/stores';
     import type { LayoutData } from './$types';
     import UserProfile from "./UserProfile.svelte";
@@ -509,6 +511,14 @@
 
           <div class="column-heading__buttons column-heading__buttons--right">
             {#if (profile.did !== _agent.did() && !isLabeler)}
+              {#if atmosphere?.has(CALL_DEVICE)}
+                {#await loadCallButton() then { default: CallButton }}
+                  {#key profile.did}
+                    <CallButton {_agent} dids={[profile.did]}></CallButton>
+                  {/key}
+                {/await}
+              {/if}
+
               {#if !$settings?.general?.disableChat}
                 <button class="profile-heading-button" onclick={chatBegin}>
                   <MessageCirclePlus size={20} color="var(--text-color-1)" />

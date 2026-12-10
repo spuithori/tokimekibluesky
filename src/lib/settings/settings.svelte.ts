@@ -87,6 +87,9 @@ class SettingsStore {
     get explorer() {
         return this.#data.explorer;
     }
+    get calls() {
+        return this.#data.calls;
+    }
     get langFilter() {
         return this.#data.langFilter;
     }

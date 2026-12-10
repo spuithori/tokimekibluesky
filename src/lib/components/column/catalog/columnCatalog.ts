@@ -78,6 +78,7 @@ export interface CatalogSources {
         mochottNotifications: string;
         allNotifications: string;
         networkFeed: string;
+        calls: string;
     };
 }
 
@@ -172,6 +173,7 @@ export function buildCatalog(sources: CatalogSources): CatalogSection[] {
         item(did, handle, { type: 'notification', algorithm: 'mochott', name: labels.mochottNotifications }),
         item(did, handle, { type: 'notification', algorithm: 'all', name: labels.allNotifications }),
         item(did, handle, { type: 'networkFeed', name: labels.networkFeed }),
+        item(did, handle, { type: 'call', name: labels.calls }),
     ] : [];
 
     const local = [

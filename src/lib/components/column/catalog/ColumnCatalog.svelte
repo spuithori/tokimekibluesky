@@ -70,6 +70,7 @@
             mochottNotifications: $_('mochott_notifications'),
             allNotifications: $_('all_notifications'),
             networkFeed: $_('network_feed'),
+            calls: $_('call_column'),
         },
     }));
 
