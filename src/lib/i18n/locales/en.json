@@ -1397,7 +1397,7 @@
     "mochott_notifications": "Notifications (mochott)",
     "all_notifications": "Notifications (Bluesky + mochott)",
     "network_feed": "standard.site",
-    "call_column": "Calls (bluelines)",
+    "call_column": "Calls (bluelines.stream)",
     "monochrome": "Monochrome mode",
     "merge_timeline": "Merged timeline",
     "merge_select_sources": "Select 2–5 sources to merge into one chronological column.",

@@ -1397,7 +1397,7 @@
     "mochott_notifications": "通知 (mochott)",
     "all_notifications": "通知 (Bluesky + mochott)",
     "network_feed": "standard.site",
-    "call_column": "通話 (bluelines)",
+    "call_column": "通話 (bluelines.stream)",
     "monochrome": "白黒モード",
     "merge_timeline": "合成タイムライン",
     "merge_select_sources": "合成するソースを2〜5個選択してひとつの時系列カラムにまとめます。",
