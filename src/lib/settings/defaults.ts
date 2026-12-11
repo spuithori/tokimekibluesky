@@ -128,6 +128,7 @@ export function createDefaultSettings(): Settings {
         timeline: {
             hideRepost: 'all',
             hideReply: 'all',
+            showRepostedReply: false,
             hideMention: 'all',
             hideQuote: false,
             simpleReply: false,

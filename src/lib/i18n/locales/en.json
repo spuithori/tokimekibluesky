@@ -306,6 +306,7 @@
     "reply_settings_me": "Only addressing myself",
     "hide_repost_frequency": "Frequency of reposts displayed",
     "hide_reply_frequency": "Frequency of replies displayed",
+    "show_reposted_reply": "Always show reposted replies",
     "deck_settings": "Individual column settings",
     "deck_settings_description": "Global settings are overwritten.",
     "settings_inherit": "Inherit global settings",

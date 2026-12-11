@@ -61,6 +61,7 @@
         timeline: {
             hideRepost: null,
             hideReply: null,
+            showRepostedReply: null,
             hideMention: null,
             hideQuote: null,
             simpleReply: null,
@@ -711,6 +712,18 @@
                                         <option value="{option.value}">{option.name}</option>
                                     {/each}
                                 </select>
+                            </div>
+                        </dd>
+                    </dl>
+
+                    <dl class="settings-group">
+                        <dt class="settings-group__name">
+                            {$_('show_reposted_reply')}
+                        </dt>
+
+                        <dd class="settings-group__content">
+                            <div class="input-toggle">
+                                <input class="input-toggle__input" type="checkbox" id={column.id + 'showRepostedReply'} bind:checked={column.settings.timeline.showRepostedReply}><label class="input-toggle__label" for={column.id + 'showRepostedReply'}></label>
                             </div>
                         </dd>
                     </dl>

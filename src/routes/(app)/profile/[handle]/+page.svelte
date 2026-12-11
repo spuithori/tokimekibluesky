@@ -26,6 +26,7 @@
             ...defaultDeckSettings,
             timeline: {
               hideReply: 'all',
+              showRepostedReply: false,
               hideRepost: 'all',
               hideQuote: false,
               hideMention: 'all',

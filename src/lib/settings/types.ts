@@ -89,6 +89,7 @@ export interface DesignSettings {
 export interface TimelineSettings {
     hideRepost: RepostHideLevel;
     hideReply: ReplyHideLevel;
+    showRepostedReply: boolean;
     hideMention: ReplyHideLevel;
     hideQuote: boolean;
     simpleReply: boolean;

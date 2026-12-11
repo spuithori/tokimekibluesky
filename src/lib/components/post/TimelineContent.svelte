@@ -33,6 +33,7 @@
     import TimelineWarn from "$lib/components/post/TimelineWarn.svelte";
     import TimelineChips from "$lib/components/post/TimelineChips.svelte";
     import EmbedExternal from "$lib/components/post/EmbedExternal.svelte";
+    import VideoFold from "$lib/components/post/VideoFold.svelte";
     import TimelineText from "$lib/components/post/TimelineText.svelte";
     import ChottoMore from "$lib/components/post/ChottoMore.svelte";
     import ChottoBody from "$lib/components/post/ChottoBody.svelte";
@@ -633,15 +634,17 @@
             {/if}
 
             {#if AppBskyEmbedVideo.isView(post.embed?.media)}
-                {#if audioMeta}
-                    {#await import("$lib/components/post/EmbedAudio.svelte") then { default: EmbedAudio }}
-                        <EmbedAudio video={post.embed.media} audio={audioMeta}></EmbedAudio>
-                    {/await}
-                {:else}
-                    {#await import("$lib/components/post/EmbedVideo.svelte") then { default: EmbedVideo }}
-                        <EmbedVideo video={post.embed.media}></EmbedVideo>
-                    {/await}
-                {/if}
+                <VideoFold>
+                    {#if audioMeta}
+                        {#await import("$lib/components/post/EmbedAudio.svelte") then { default: EmbedAudio }}
+                            <EmbedAudio video={post.embed.media} audio={audioMeta}></EmbedAudio>
+                        {/await}
+                    {:else}
+                        {#await import("$lib/components/post/EmbedVideo.svelte") then { default: EmbedVideo }}
+                            <EmbedVideo video={post.embed.media}></EmbedVideo>
+                        {/await}
+                    {/if}
+                </VideoFold>
             {/if}
 
             {#if AppBskyEmbedExternal.isView(post.embed.media)}
@@ -685,15 +688,17 @@
                     <TimelineWarn labels={warnLabels}></TimelineWarn>
                 {/if}
 
-                {#if audioMeta}
-                    {#await import("$lib/components/post/EmbedAudio.svelte") then { default: EmbedAudio }}
-                        <EmbedAudio video={post.embed} audio={audioMeta}></EmbedAudio>
-                    {/await}
-                {:else}
-                    {#await import("$lib/components/post/EmbedVideo.svelte") then { default: EmbedVideo }}
-                        <EmbedVideo video={post.embed}></EmbedVideo>
-                    {/await}
-                {/if}
+                <VideoFold>
+                    {#if audioMeta}
+                        {#await import("$lib/components/post/EmbedAudio.svelte") then { default: EmbedAudio }}
+                            <EmbedAudio video={post.embed} audio={audioMeta}></EmbedAudio>
+                        {/await}
+                    {:else}
+                        {#await import("$lib/components/post/EmbedVideo.svelte") then { default: EmbedVideo }}
+                            <EmbedVideo video={post.embed}></EmbedVideo>
+                        {/await}
+                    {/if}
+                </VideoFold>
             </div>
         {/if}
     </div>

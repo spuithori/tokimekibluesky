@@ -306,6 +306,7 @@
     "reply_settings_me": "自分宛のみ",
     "hide_repost_frequency": "リポストの表示頻度",
     "hide_reply_frequency": "リプライの表示頻度",
+    "show_reposted_reply": "リポストされたリプライは常に表示",
     "deck_settings": "カラムの個別設定",
     "deck_settings_description": "グローバル設定が上書きされます。",
     "settings_inherit": "グローバル設定を継承する",

@@ -95,6 +95,14 @@ const rawSettingsSchema = [
         ],
     },
     {
+        key: "timeline.showRepostedReply",
+        category: "timeline",
+        scope: "global",
+        type: "toggle",
+        label: "show_reposted_reply",
+        default: false,
+    },
+    {
         key: "timeline.hideQuote",
         category: "timeline",
         scope: "global",

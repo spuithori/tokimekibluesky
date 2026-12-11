@@ -6,6 +6,7 @@ export const defaultDeckSettings: defaultDeckSettings = {
     timeline: {
         hideRepost: null,
         hideReply: null,
+        showRepostedReply: null,
         hideMention: null,
         hideQuote: null,
         simpleReply: null,

@@ -11,6 +11,7 @@
   import {createThreadOpener} from "$lib/components/thread/threadNav";
   import {keywordMuteState} from "$lib/classes/keywordMuteState.svelte";
   import EmbedExternal from "$lib/components/post/EmbedExternal.svelte";
+  import VideoFold from "$lib/components/post/VideoFold.svelte";
   import EmbedRecord from './EmbedRecord.svelte'
   import {intlRelativeTimeFormatState} from "$lib/classes/intlRelativeTimeFormatState.svelte";
   import FeedsItem from "$lib/components/feeds/FeedsItem.svelte";
@@ -124,9 +125,11 @@
       {/if}
 
       {#if AppBskyEmbedVideo.isView(record?.embeds[0])}
-        {#await import('$lib/components/post/EmbedVideo.svelte') then { default: EmbedVideo }}
-          <EmbedVideo video={record.embeds[0]}></EmbedVideo>
-        {/await}
+        <VideoFold>
+          {#await import('$lib/components/post/EmbedVideo.svelte') then { default: EmbedVideo }}
+            <EmbedVideo video={record.embeds[0]}></EmbedVideo>
+          {/await}
+        </VideoFold>
       {/if}
 
       {#if (AppBskyEmbedExternal.isView(record?.embeds[0]))}

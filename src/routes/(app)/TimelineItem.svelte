@@ -76,6 +76,9 @@
     let hideReply = column?.settings?.timeline?.hideReply
       ? column.settings.timeline.hideReply
       : $settings.timeline?.hideReply || 'all';
+    let showRepostedReply = column?.settings?.timeline?.showRepostedReply
+      ? column.settings.timeline.showRepostedReply
+      : $settings.timeline?.showRepostedReply || false;
     let hideRepost = column?.settings?.timeline?.hideRepost
       ? column.settings.timeline.hideRepost
       : $settings.timeline?.hideRepost || 'all';
@@ -124,7 +127,7 @@
       return Math.random() < n / 100;
     }
 
-    if (data.post?.author?.did !== _agent.did()) {
+    if (data.post?.author?.did !== _agent.did() && !(showRepostedReply && isReasonRepost(data.reason))) {
         switch (hideReply) {
             case 'all':
                 break;
