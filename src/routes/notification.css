@@ -21,7 +21,6 @@
         font-size: var(--timeline-meta-font-size);
         line-height: 1.5;
         font-weight: bold;
-        margin-bottom: 5px;
         display: flex;
         white-space: nowrap;
         gap: 0 4px;
@@ -30,6 +29,11 @@
 
     &__name {
         min-width: 0;
+    }
+
+    &__date {
+        color: var(--timeline-date-color);
+        font-size: var(--timeline-meta-font-size);
     }
 
     &__content {
@@ -55,7 +59,8 @@
     &__heading {
         display: flex;
         flex-wrap: wrap;
-        gap: 4px 5px;
+        gap: 2px 8px;
+        margin-bottom: 4px;
     }
 
     &__buttons {
@@ -64,7 +69,6 @@
 
     &__description {
         font-size: 13px;
-        margin-top: 5px;
     }
 
     &--follow {
