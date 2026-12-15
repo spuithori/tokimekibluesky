@@ -12,7 +12,7 @@
     import { publishState } from '$lib/classes/publishState.svelte';
     import { settingsStore } from '$lib/settings/settings.svelte';
     import CallAvatar from './CallAvatar.svelte';
-    import { ring } from './ring';
+    import { ring, ringback } from './ring';
     import { calls, type CallPerson, type LiveCall } from './runtime.svelte';
 
     $effect(() => {
@@ -84,6 +84,8 @@
 
     const ringtone: Attachment = () => ring();
 
+    const ringbackTone: Attachment = () => ringback();
+
     const stage: Attachment<HTMLDialogElement> = (node) => {
         const before = document.activeElement;
         let live = true;
@@ -136,11 +138,14 @@
                     <span class="call-island__body">
                         <span class="call-island__name">{titleOf(call)}</span>
                         <span class="call-island__sub">
-                            {#if call.state === 'connected' && call.connectedAt}
+                            {#if (call.state === 'connected' || call.state === 'reconnecting') && call.connectedAt}
                                 {@const from = call.connectedAt}
                                 <span {@attach ticking(() => clock(Date.now() - from))}></span>
+                                {#if call.state === 'reconnecting'}
+                                    <span class="call-island__reconnecting">{$_('call_reconnecting')}</span>
+                                {/if}
                             {:else if call.state === 'ringing'}
-                                {$_('call_ringing')}
+                                <span {@attach ringbackTone}>{$_('call_ringing')}</span>
                             {:else}
                                 {$_(`call_${call.state === 'reconnecting' ? 'reconnecting' : 'connecting'}`)}
                             {/if}
@@ -469,6 +474,10 @@
             font-size: 12px;
             font-variant-numeric: tabular-nums;
             color: var(--text-color-3);
+        }
+
+        &__reconnecting {
+            margin-left: 6px;
         }
 
         &__button {
