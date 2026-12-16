@@ -21,6 +21,8 @@
     } from "$lib/components/post/embedImages";
     import Images from "../../../routes/(app)/Images.svelte";
     import EmbedRecord from "$lib/components/post/EmbedRecord.svelte";
+    import EditHistory from "$lib/components/post/EditHistory.svelte";
+    import Modal from "$lib/components/ui/Modal.svelte";
     import { formatTranslateRecord } from "$lib/translate";
     import {
         isLocalTranslateSupported,
@@ -53,6 +55,7 @@
     import CircleDashed from '@lucide/svelte/icons/circle-dashed';
     import Eye from '@lucide/svelte/icons/eye';
     import Handshake from '@lucide/svelte/icons/handshake';
+    import Pencil from '@lucide/svelte/icons/pencil';
     import { intlRelativeTimeFormatState } from "$lib/classes/intlRelativeTimeFormatState.svelte";
     import { appState } from "$lib/classes/appState.svelte";
     import { getNextUpdateDelay } from "$lib/components/post/timelineUtil";
@@ -157,6 +160,7 @@
     const chottoTail = $derived(chottoRef ? stripChottoLink(post.record, chottoRefRkey(chottoRef)) : null);
     let chottoRuns = $state<ChottoRun[] | undefined>();
     let chottoEdited = $state(false);
+    let isEditHistoryOpen = $state(false);
     let translatedChottoRuns = $state<ChottoRun[] | undefined>();
     let translateMode: "server" | "local" | undefined;
     let chottoTranslateController: AbortController | undefined;
@@ -476,6 +480,28 @@
                     {/snippet}
                 </Tooltip>
             {/if}
+
+            {#if post.editedAt}
+                <Tooltip>
+                    {#snippet ref()}
+                        <button
+                            class="timeline__edited"
+                            onclick={() => (isEditHistoryOpen = true)}
+                            aria-label={$_("post_edit_history")}
+                        >
+                            <Pencil size="12" strokeWidth="2.25"></Pencil>
+                        </button>
+                    {/snippet}
+                    {#snippet content()}
+                        <span aria-hidden="true" class="timeline-tooltip"
+                            >{$_("post_edited")} {formatDate(
+                                new Date(post.editedAt),
+                                "yyyy-MM-dd HH:mm:ss",
+                            )}</span
+                        >
+                    {/snippet}
+                </Tooltip>
+            {/if}
         </p>
 
         {#if sourceLang}
@@ -599,7 +625,7 @@
         {/if}
 
         {#if AppBskyEmbedRecord.isView(post.embed) && AppBskyEmbedRecord.isViewRecord(post.embed.record) && !whisperExpiredAt}
-            <EmbedRecord record={post.embed.record} {_agent}></EmbedRecord>
+            <EmbedRecord record={post.embed.record} {_agent} quotedCid={post.record?.embed?.record?.cid}></EmbedRecord>
         {/if}
 
         {#if AppBskyEmbedRecord.isView(post.embed) && AppBskyFeedDefs.isGeneratorView(post.embed.record)}
@@ -653,7 +679,7 @@
             {/if}
 
             {#if AppBskyEmbedRecord.isViewRecord(post.embed.record.record) && !whisperExpiredAt}
-                <EmbedRecord record={post.embed.record.record} {_agent}
+                <EmbedRecord record={post.embed.record.record} {_agent} quotedCid={post.record?.embed?.record?.record?.cid}
                 ></EmbedRecord>
             {/if}
 
@@ -717,3 +743,9 @@
 
     {@render children?.()}
 </div>
+
+{#if isEditHistoryOpen}
+    <Modal title={$_("post_edit_history")} size="small" onclose={() => (isEditHistoryOpen = false)}>
+        <EditHistory uri={post.uri} {_agent}></EditHistory>
+    </Modal>
+{/if}

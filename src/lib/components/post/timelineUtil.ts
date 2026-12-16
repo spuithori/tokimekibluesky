@@ -88,8 +88,14 @@ export async function getEditPost(data: any) {
         }
     }
 
+    _post.text = recordToEditorHtml(data.post.record);
+
+    return _post;
+}
+
+export function recordToEditorHtml(record: any) {
     let text = '';
-    getTextArray(data.post.record).forEach(item => {
+    getTextArray(record).forEach(item => {
         if (item.isLink()) {
             text = text + `<a href="${escapeHtml(item.link.uri)}">${escapeHtml(item.text)}</a>`
         } else if (item.isMention()) {
@@ -100,9 +106,7 @@ export async function getEditPost(data: any) {
             text = text + escapeHtml(item.text).replaceAll('\n', '<br>');
         }
     })
-    _post.text = text;
-
-    return _post;
+    return text;
 }
 
 export  function getNextUpdateDelay(date: Date) {

@@ -5,12 +5,14 @@
   import {getPostState} from "$lib/classes/postState.svelte";
   import {watch} from "runed";
 
-  let { onclose, post } = $props();
+  let { onclose, post, persist = true } = $props();
   const postState = getPostState();
   let disabled = $derived(post.lang.length >= 3);
 
   watch(() => post.lang, () => {
-    postState.langs.current = post.lang;
+    if (persist) {
+      postState.langs.current = post.lang;
+    }
   });
 
   $effect(() => {

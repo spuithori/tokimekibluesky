@@ -7,7 +7,7 @@
     import {compressForPreview} from "$lib/imageCompressor/compressor";
     import {blobToDataUrl} from "$lib/imageCompressor/utils";
 
-    let { image, ondelete, onaltclick } = $props();
+    let { image, ondelete = undefined, onaltclick = undefined } = $props();
     let isEdit = $state(false);
 
     function handleDelete() {
@@ -41,15 +41,19 @@
         </div>
     {/if}
 
-    <button class="image-upload-item__close" onclick={handleDelete}>
-        <X color="#fff" size="20"></X>
-    </button>
+    {#if ondelete}
+        <button class="image-upload-item__close" onclick={handleDelete}>
+            <X color="#fff" size="20"></X>
+        </button>
 
-    <button class="image-upload-item__edit" onclick={handleEdit}>
-        <Brush color="#fff" size="18"></Brush>
-    </button>
+        <button class="image-upload-item__edit" onclick={handleEdit}>
+            <Brush color="#fff" size="18"></Brush>
+        </button>
+    {/if}
 
-    <button class="image-upload-item__alt" onclick={() => {onaltclick(image.id)}}>ALT</button>
+    {#if onaltclick}
+        <button class="image-upload-item__alt" onclick={() => {onaltclick(image.id)}}>ALT</button>
+    {/if}
 
     {#if (image.isGif)}
         <span class="gif-label">GIF</span>

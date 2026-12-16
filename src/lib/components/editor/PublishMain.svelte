@@ -1,5 +1,5 @@
 <script lang="ts">
-  import {settings} from "$lib/stores";
+  import {agents, settings} from "$lib/stores";
   import {_} from "tokimeki-i18n";
   import {isFeedByUri} from "$lib/util";
   import { AppBskyEmbedExternal, AppBskyEmbedImages, AppBskyEmbedRecord, AppBskyEmbedRecordWithMedia } from "$lib/atproto-guards";
@@ -40,6 +40,12 @@
   import {bskyUrlToAtUri, isBskyPostUrl} from "$lib/components/editor/postUtil";
   import { PUBLIC_THREAD_SPLIT_API_SERVER } from '$env/static/public';
   import { CHOTTO_TEXT_MAX_BYTES, CHOTTO_TITLE_INPUT_MAX, autoTitle, utf8Length } from '$lib/chotto/chotto';
+  import Pencil from '@lucide/svelte/icons/pencil';
+  import ImageUploadItem from "$lib/components/editor/ImageUploadItem.svelte";
+  import EmbedExternal from "$lib/components/post/EmbedExternal.svelte";
+  import {publishState} from "$lib/classes/publishState.svelte";
+  import {agentForDid, editTimeRemaining, formatEditRemaining} from "$lib/postEdit";
+  import {editClock} from "$lib/components/post/editClock";
 
   interface Props {
     index: number;
@@ -62,10 +68,22 @@
 
     const postState = getPostState();
     const post = postState.getPost(index);
+    const edit = post.edit;
+    const editAgent = edit ? agentForDid($agents, edit.did) : undefined;
+    const editInitialAlts = edit ? edit.images.map(image => image.alt) : [];
+    const editEmbed = edit?.embed;
+    const editMedia = AppBskyEmbedRecordWithMedia.isView(editEmbed) ? editEmbed?.media : editEmbed;
+    const editQuote = AppBskyEmbedRecord.isView(editEmbed) && AppBskyEmbedRecord.isViewRecord(editEmbed?.record)
+      ? editEmbed?.record
+      : AppBskyEmbedRecordWithMedia.isView(editEmbed) && AppBskyEmbedRecord.isViewRecord(editEmbed?.record?.record)
+        ? editEmbed?.record.record
+        : undefined;
+    const editExternal = AppBskyEmbedExternal.isView(editMedia) ? editMedia.external : undefined;
 
     let publishContentLength = $derived(new RichText({text: post.text}).graphemeLength);
-    let isEmpty = $derived(!post.text && !post.images.length && !post.embedExternal);
+    let isEmpty = $derived(!post.text && !post.images.length && !post.embedExternal && !edit?.record.embed);
     let canLongPost = $derived(
+      !edit &&
       postState.posts?.length === 1 &&
       !post.replyRef &&
       !post.poll &&
@@ -110,6 +128,18 @@
     let hasPollWithMedia = $derived(
       !!post.poll && (post.images.length > 0 || !!post.video)
     );
+
+    let editRemaining = $derived(edit ? editTimeRemaining(edit.indexedAt, editClock.now) : 0);
+    let isEditUnchanged = $derived.by(() => {
+      if (!edit) {
+        return false;
+      }
+      const langs = Array.isArray(post.lang) ? post.lang : (edit.record.langs ?? []);
+      return post.text === edit.record.text
+        && langs.join(',') === (edit.record.langs ?? []).join(',')
+        && edit.images.every((image, i) => image.alt === editInitialAlts[i])
+        && post.selfLabels.every(label => edit.lockedLabels.includes(label.val));
+    });
 
     let isAltTextRequired = $derived.by(() => {
       if (!$settings?.general?.requireInputAltText) {
@@ -158,7 +188,7 @@
 
     $effect(() => {
         isLongPost = longPost;
-        isEnabled = isEmpty || isOverLimit || isProcessed || isLinkCardAdding || isAltTextRequired || hasPollWithMedia;
+        isEnabled = isEmpty || isOverLimit || isProcessed || isLinkCardAdding || isAltTextRequired || hasPollWithMedia || (!!edit && (editRemaining === 0 || isEditUnchanged));
     });
 
     if (!post.selfLabels) {
@@ -351,7 +381,9 @@
     }
 
     function handleAltClose(images: BeforeUploadImage[]) {
-        post.images = images;
+        if (!edit) {
+          post.images = images;
+        }
         isAltModalOpen = false;
         editor.focus();
     }
@@ -468,20 +500,31 @@
           bind:json={post.json}
           bind:this={editor}
           {onpublish}
-          onupload={uploadContextOpen}
-          onpickgif={addGifLinkCard}
-          onthreadsplit={handleThreadSplit}
+          onupload={edit ? undefined : uploadContextOpen}
+          onpickgif={edit ? undefined : addGifLinkCard}
+          onthreadsplit={edit ? undefined : handleThreadSplit}
           {longPost}
           {_agent}
           {isEnabled}
           {isThreadSplitting}
           {submitArea}
           {publishContentLength}
-          {canPoll}
+          canPoll={canPoll && !edit}
           hasPoll={!!post.poll}
           onpollclick={() => {isPollModalOpen = true}}
   >
     {#snippet top()}
+      {#if edit}
+        <div class="publish-edit-heading">
+          <Pencil size="16" color="var(--text-color-2)"></Pencil>
+          <span class="publish-edit-heading__title">{$_('post_edit_title')}</span>
+          <span class="publish-edit-heading__remaining" class:publish-edit-heading__remaining--ending={editRemaining <= 10_000}>{formatEditRemaining(editRemaining)}</span>
+          <button class="publish-edit-heading__stop" onclick={() => {postState.clearPosts()}} aria-label={$_('post_edit_stop')}>
+            <X size="18" color="var(--text-color-2)"></X>
+          </button>
+        </div>
+      {/if}
+
       {#if longPost}
         <div class="chotto-title">
           <input
@@ -532,13 +575,13 @@
     {#snippet avatar()}
       <div class="publish-form-agents-selector">
         <AvatarAgentsSelector
-                {_agent}
-                isDisabled={isAccountSelectDisabled}
+                _agent={editAgent ?? _agent}
+                isDisabled={isAccountSelectDisabled || !!edit}
                 onselect={handleAgentSelect}
                 style={'publish'}
         ></AvatarAgentsSelector>
 
-        {#if (!post.replyRef)}
+        {#if (!post.replyRef && !edit)}
           <button class="add-thread-button" disabled={isEnabled} onclick={addThread} aria-label="{$_('post_add_thread')}">
             <CirclePlus size="20"></CirclePlus>
           </button>
@@ -547,6 +590,46 @@
     {/snippet}
 
     {#snippet normal()}
+      {#if edit}
+        <div class="publish-upload">
+          {#if edit.images.length || edit.videoThumb}
+            <div class="publish-edit-media"
+                 class:publish-edit-media--1item={edit.images.length + (edit.videoThumb ? 1 : 0) === 1}
+                 class:publish-edit-media--bottom={publishState.layout === 'bottom'}
+            >
+              {#each edit.images as image (image.id)}
+                <ImageUploadItem {image} onaltclick={handleAltClick}></ImageUploadItem>
+              {/each}
+
+              {#if edit.videoThumb}
+                <ImageUploadItem image={{id: 'video', base64: edit.videoThumb}}></ImageUploadItem>
+              {/if}
+            </div>
+          {/if}
+
+          {#if editQuote}
+            <EmbedRecord _agent={editAgent ?? _agent} record={editQuote} isChild={true}></EmbedRecord>
+          {/if}
+
+          {#if editExternal}
+            <EmbedExternal external={editExternal} _agent={editAgent ?? _agent}></EmbedExternal>
+          {/if}
+
+          <div class="publish-tags">
+            {@render langButton()}
+
+            {#if edit.lockedLabels.length}
+              <SelfLabelLabel labels={post.selfLabels}></SelfLabelLabel>
+            {:else if edit.canLabel}
+              {@render selfLabelMenu()}
+            {/if}
+          </div>
+
+          {#if editRemaining === 0}
+            <Notice text={$_('post_edit_error_expired')}></Notice>
+          {/if}
+        </div>
+      {:else}
       <div class="publish-upload">
         <ImageUpload
           bind:this={imageUploadEl}
@@ -627,15 +710,7 @@
         {/if}
 
         <div class="publish-tags">
-          <button class="publish-lang" onclick={() => {isLangSelectorOpen = !isLangSelectorOpen}}>
-            {#if (post.lang !== 'auto' && Array.isArray(post.lang) && post.lang.length)}
-              {#each post.lang as lang}
-                <span class="lang-label"><Globe size="16" color="var(--publish-tool-button-color)"></Globe> {$_(languageMap.get(lang)?.name)}</span>
-              {/each}
-            {:else}
-              <span class="lang-label"><Globe size="16" color="var(--publish-tool-button-color)"></Globe> {$_('lang_selector_auto')}</span>
-            {/if}
-          </button>
+          {@render langButton()}
 
           <div class="thread-gate-label-list" role="button" onclick={() => {isThreadGateOpen = !isThreadGateOpen}}>
             {#if (!post.replyRef)}
@@ -658,27 +733,7 @@
           {/if}
 
           {#if (post.images.length || post?.embedExternal)}
-            <Menu bind:isMenuOpen={isSelfLabelingMenuOpen} buttonClassName="publish-form-moderation-button">
-              {#snippet ref()}
-                <SelfLabelLabel labels={post.selfLabels}></SelfLabelLabel>
-              {/snippet}
-
-              {#snippet content()}
-                <ul  class="timeline-menu-list">
-                  {#each selfLabelsChoices as choice, index}
-                    <li class="timeline-menu-list__item">
-                      <button class="timeline-menu-list__button" class:timeline-menu-list__button--active={post.selfLabels.some(label => label.val === choice.val)} onclick={() => setSelfLabel(index)}>{choice.name}</button>
-                    </li>
-                  {/each}
-
-                  {#if (post.selfLabels.length)}
-                    <li class="timeline-menu-list__item">
-                      <button class="timeline-menu-list__button text-danger" onclick={clearSelfLabels}>{$_('selflabels_remove')}</button>
-                    </li>
-                  {/if}
-                </ul>
-              {/snippet}
-            </Menu>
+            {@render selfLabelMenu()}
           {/if}
         </div>
 
@@ -690,16 +745,53 @@
           <Notice text={$_('poll_media_conflict')}></Notice>
         {/if}
       </div>
+      {/if}
     {/snippet}
   </Tiptap>
 </div>
 
+{#snippet langButton()}
+  <button class="publish-lang" onclick={() => {isLangSelectorOpen = !isLangSelectorOpen}}>
+    {#if (post.lang !== 'auto' && Array.isArray(post.lang) && post.lang.length)}
+      {#each post.lang as lang (lang)}
+        <span class="lang-label"><Globe size="16" color="var(--publish-tool-button-color)"></Globe> {$_(languageMap.get(lang)?.name)}</span>
+      {/each}
+    {:else}
+      <span class="lang-label"><Globe size="16" color="var(--publish-tool-button-color)"></Globe> {$_('lang_selector_auto')}</span>
+    {/if}
+  </button>
+{/snippet}
+
+{#snippet selfLabelMenu()}
+  <Menu bind:isMenuOpen={isSelfLabelingMenuOpen} buttonClassName="publish-form-moderation-button">
+    {#snippet ref()}
+      <SelfLabelLabel labels={post.selfLabels}></SelfLabelLabel>
+    {/snippet}
+
+    {#snippet content()}
+      <ul  class="timeline-menu-list">
+        {#each selfLabelsChoices as choice, index (choice.val)}
+          <li class="timeline-menu-list__item">
+            <button class="timeline-menu-list__button" class:timeline-menu-list__button--active={post.selfLabels.some(label => label.val === choice.val)} onclick={() => setSelfLabel(index)}>{choice.name}</button>
+          </li>
+        {/each}
+
+        {#if (post.selfLabels.length)}
+          <li class="timeline-menu-list__item">
+            <button class="timeline-menu-list__button text-danger" onclick={clearSelfLabels}>{$_('selflabels_remove')}</button>
+          </li>
+        {/if}
+      </ul>
+    {/snippet}
+  </Menu>
+{/snippet}
+
 {#if (isLangSelectorOpen)}
-  <LangSelectorModal onclose={() => {isLangSelectorOpen = false}} {post}></LangSelectorModal>
+  <LangSelectorModal onclose={() => {isLangSelectorOpen = false}} {post} persist={!edit}></LangSelectorModal>
 {/if}
 
 {#if (isAltModalOpen)}
-  <AltModal images={post.images} close={handleAltClose} {altFocusPulse}></AltModal>
+  <AltModal images={edit ? edit.images : post.images} close={handleAltClose} {altFocusPulse}></AltModal>
 {/if}
 
 {#if (isThreadGateOpen)}
@@ -904,6 +996,63 @@
   .publish-quote--reply {
       .timeline-external__description {
           -webkit-line-clamp: none;
+      }
+  }
+
+  .publish-edit-heading {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 12px 16px 0;
+      font-size: 14px;
+      color: var(--text-color-2);
+
+      &__title {
+          font-weight: bold;
+      }
+
+      &__remaining {
+          font-variant-numeric: tabular-nums;
+          color: var(--text-color-3);
+
+          &--ending {
+              color: var(--danger-color);
+          }
+      }
+
+      &__stop {
+          margin-left: auto;
+          width: 28px;
+          height: 28px;
+          display: grid;
+          place-content: center;
+          border-radius: var(--radius-round, 50%);
+
+          &:hover {
+              background-color: var(--bg-color-2);
+          }
+      }
+  }
+
+  .publish-edit-media {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+
+      &--1item {
+          grid-template-columns: 1fr;
+
+          @media (max-width: 767px) {
+              grid-template-columns: repeat(2, 1fr);
+          }
+      }
+
+      &--bottom {
+          grid-template-columns: repeat(4, 1fr);
+
+          @media (max-width: 767px) {
+              grid-template-columns: repeat(2, 1fr);
+          }
       }
   }
 

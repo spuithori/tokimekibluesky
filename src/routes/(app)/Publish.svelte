@@ -1,6 +1,6 @@
 <script lang="ts">
   import {_} from 'tokimeki-i18n';
-  import { agent, hashtagHistory, settings } from '$lib/stores';
+  import { agent, agents, hashtagHistory, settings } from '$lib/stores';
   import { AppBskyEmbedExternal, AppBskyEmbedImages, AppBskyEmbedRecord, AppBskyEmbedRecordWithMedia, AppBskyEmbedVideo, type AppBskyVideoDefsJobStatus } from '$lib/atproto-guards';
   import { LEGACY_IMAGES_EMBED_MAX } from '$lib/components/post/embedImages';
   import { RichText } from '$lib/atproto-richtext';
@@ -38,8 +38,12 @@
   import {graphemeLen} from "$lib/atproto-richtext";
   import Plus from '@lucide/svelte/icons/plus';
   import {fetchMochottAuthorization, fetchPublicationState} from "$lib/chotto/mochottApi";
+  import {PostEditError, agentForDid, postEditErrorMessage, resolveEditedText, submitPostEdit} from "$lib/postEdit";
+  import {getColumnState} from "$lib/classes/columnState.svelte";
 
   const postState = getPostState();
+  const columnState = getColumnState();
+  const junkColumnState = getColumnState(true);
 
   let _agent = $derived($agent);
   let editor = $state();
@@ -58,7 +62,7 @@
   let isLongPost = $state(false);
   let canSaveDraft = $derived.by(() => {
       const current = postState.posts?.[postState.index];
-      return !isPublishing && !!current && (!!current.text || current.images.length > 0 || !!current.embedExternal);
+      return !isPublishing && !!current && !current.edit && (!!current.text || current.images.length > 0 || !!current.embedExternal);
   });
 
   const isMobile = navigator?.userAgentData?.mobile || false;
@@ -94,6 +98,10 @@
       if (publishState.show) {
           publishState.show = false;
           editor?.blur();
+
+          if (postState.editing && !isPublishing) {
+              postState.clearPosts();
+          }
 
           if (isMobile && $page.state.showPublish) {
               history.back();
@@ -248,6 +256,10 @@
           return false;
       }
 
+      if (postState.editing) {
+          return saveEdit(postState.posts?.[0]);
+      }
+
       if (isLongPost && postState.posts?.length === 1) {
           return publishChotto(postState.posts[0]);
       }
@@ -376,6 +388,60 @@
 
           writes = [];
           tid = undefined;
+      }
+  }
+
+  function finishEdit() {
+      postState.clearPosts();
+      if (!publishState.pinned) {
+          onClose();
+      }
+  }
+
+  async function saveEdit(post: any) {
+      const target = post.edit;
+      const editAgent = agentForDid($agents, target.did);
+      if (!editAgent) {
+          return false;
+      }
+
+      isPublishing = true;
+      isEnabled = true;
+      const toastId = toast.loading($_('post_edit_saving'));
+
+      try {
+          const edited = await resolveEditedText(editAgent, target.record, post.text, post.json);
+          const langs = Array.isArray(post.lang) ? post.lang : (target.record.langs ?? []);
+          const indexed = await submitPostEdit(editAgent, $state.snapshot(target), {
+              ...edited,
+              langs,
+              alts: target.images.map((image: {alt: string}) => image.alt),
+              labels: (post.selfLabels ?? []).map((label: {val: string}) => label.val),
+          });
+          const patch = {
+              record: indexed.record,
+              cid: indexed.cid,
+              editedAt: indexed.editedAt,
+              embed: indexed.embed,
+              labels: indexed.labels,
+          };
+          columnState.updatePost(target.uri, patch);
+          junkColumnState.updatePost(target.uri, patch);
+
+          isPublishing = false;
+          isEnabled = false;
+          finishEdit();
+          toast.success($_('post_edit_success'), {id: toastId, duration: 1500});
+      } catch (e) {
+          isPublishing = false;
+          isEnabled = false;
+          console.error(e);
+          const message = postEditErrorMessage(e);
+          toast.error(message ? $_(message.key, message.values) : 'Error: ' + e, {id: toastId, duration: 5000});
+
+          if (e instanceof PostEditError && (e.reason === 'notConfirmed' || e.reason === 'changed' || e.reason === 'expired')) {
+              finishEdit();
+          }
       }
   }
 
@@ -1375,10 +1441,10 @@
       {#if (canSaveDraft)}
         <button class="publish-draft-button publish-save-draft" onclick={saveDraft} disabled={postState.posts.length > 1 || !_agent}>{$_('drafts_save')}</button>
       {:else}
-        <button class="publish-draft-button publish-view-draft" onclick={openDraft} disabled={postState.posts.length > 1 || !_agent}>{$_('drafts')}</button>
+        <button class="publish-draft-button publish-view-draft" onclick={openDraft} disabled={postState.posts.length > 1 || !_agent || !!postState.editing}>{$_('drafts')}</button>
       {/if}
 
-      <button class="publish-schedule-button publish-schedule-button--top" onclick={() => {isScheduleModalOpen = true}} disabled={isEnabled || !_agent || isLongPost || postState.posts.some(p => p.video || p.whisper)} aria-label={$_('schedule_button')}>
+      <button class="publish-schedule-button publish-schedule-button--top" onclick={() => {isScheduleModalOpen = true}} disabled={isEnabled || !_agent || isLongPost || !!postState.editing || postState.posts.some(p => p.video || p.whisper)} aria-label={$_('schedule_button')}>
         <CalendarClock size="20"></CalendarClock>
       </button>
 
@@ -1449,7 +1515,9 @@
 {/snippet}
 
 {#snippet submitLabel()}
-  {#if isLongPost}
+  {#if postState.editing}
+    {$_('save_button')}
+  {:else if isLongPost}
     <span class="publish-submit-button__long">{$_('publish_button_send')}<Plus size="16" strokeWidth={3} aria-hidden="true"></Plus></span>
   {:else}
     {$_('publish_button_send')}

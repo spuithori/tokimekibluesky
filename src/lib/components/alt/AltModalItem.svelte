@@ -61,7 +61,7 @@
   <div class="alt-modal-item__image">
     <img src="{image.base64}" alt="">
 
-    {#if !isUsed}
+    {#if !isUsed && image.file}
       <Menu bind:isMenuOpen={isMenuOpen} buttonClassName="ai-button-wrap" position={'top'}>
         {#snippet ref()}
                 <span class="ai-button" >

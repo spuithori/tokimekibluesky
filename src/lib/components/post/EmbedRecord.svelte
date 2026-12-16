@@ -18,8 +18,11 @@
   import StarterPackEmbed from "$lib/components/starterpack/StarterPackEmbed.svelte";
   import OfficialListItem from "$lib/components/list/OfficialListItem.svelte";
   import {appState} from "$lib/classes/appState.svelte";
+  import Pencil from '@lucide/svelte/icons/pencil';
 
-  let { record, _agent = $agent, isChild = false, isPublish = false } = $props();
+  let { record, _agent = $agent, isChild = false, isPublish = false, quotedCid = undefined } = $props();
+
+  let isEditedAfterQuote = $derived(!!record.editedAt && !!quotedCid && quotedCid !== record.cid);
 
   const openThread = createThreadOpener();
 
@@ -102,6 +105,10 @@
           {:else}
             <span>{intlRelativeTimeFormatState.format({ laterDate: new Date(record.indexedAt) })}</span>
           {/if}
+
+          {#if record.editedAt}
+            <span class="timeline__edited" aria-label={$_('post_edited')}><Pencil size="12" strokeWidth="2.25"></Pencil></span>
+          {/if}
         </p>
       </div>
     </div>
@@ -111,6 +118,10 @@
       <p class="timeline-external__description">
         {record.value.text}
       </p>
+    {/if}
+
+    {#if isEditedAfterQuote}
+      <p class="embed-record-edited">{$_('post_edited_after_quote')}</p>
     {/if}
 
     {#if !isChild}
@@ -182,6 +193,12 @@
       grid-template-columns: 24px 1fr;
       gap: 8px;
       align-items: flex-start;
+  }
+
+  .embed-record-edited {
+      margin-top: 4px;
+      font-size: 12px;
+      color: var(--text-color-3);
   }
 
   .timeline__meta {

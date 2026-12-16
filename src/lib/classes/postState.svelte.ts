@@ -1,6 +1,7 @@
 import {getContext, setContext} from "svelte";
 import {PersistedState} from "runed";
 import {textToJson} from "$lib/components/editor/richtext";
+import type {PostEditTarget} from "$lib/postEdit";
 
 type replyRef = {
     did: string,
@@ -24,7 +25,7 @@ type Post = {
     images: any[],
     video: any,
     externalImageBlob: string | undefined,
-    lang: string[] | undefined,
+    lang: string[] | string | undefined,
     links: string[],
     quotePost: any | undefined,
     embedExternal?: any,
@@ -35,6 +36,7 @@ type Post = {
     whisper: WhisperDuration,
     poll: Poll,
     chottoTitle?: string,
+    edit?: PostEditTarget,
 }
 
 export class PostState {
@@ -117,6 +119,19 @@ export class PostState {
             ...post,
         };
         this.requestOpen();
+    }
+
+    startEdit(post: Partial<Post>) {
+        this.posts = [{
+            ...$state.snapshot(this.initPost),
+            ...post,
+        }];
+        this.index = 0;
+        this.requestOpen();
+    }
+
+    get editing(): PostEditTarget | undefined {
+        return this.posts?.[0]?.edit;
     }
 
     clearPosts() {

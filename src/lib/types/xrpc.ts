@@ -77,6 +77,10 @@ export interface XrpcGetMap {
         params: { uris: string[] };
         output: { posts: PostView[] };
     };
+    'app.bsky.feed.getPostVersions': {
+        params: { uri: string };
+        output: { uri: string; versions: PostView[] };
+    };
     'app.bsky.feed.getLikes': {
         params: { uri: string; limit?: number; cursor?: string };
         output: { likes: LikeView[]; cursor?: string; uri?: string };

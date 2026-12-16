@@ -626,6 +626,51 @@ export class ColumnState {
         }
     }
 
+    private updatePostForColumn(column: Column, uri: string, patch: Record<string, unknown>) {
+        const feed = this.getFeed(column.id);
+        if (!feed.length) return;
+
+        let mutated = false;
+        const newFeed = feed.map(item => {
+            const isPost = item?.post?.uri === uri;
+            const isParent = item?.reply?.parent?.uri === uri;
+            const isRoot = item?.reply?.root?.uri === uri;
+            if (!isPost && !isParent && !isRoot) {
+                return item;
+            }
+            mutated = true;
+            return {
+                ...item,
+                post: isPost ? { ...item.post, ...patch } : item.post,
+                ...(item.reply && (isParent || isRoot) ? {
+                    reply: {
+                        ...item.reply,
+                        parent: isParent ? { ...item.reply.parent, ...patch } : item.reply.parent,
+                        root: isRoot ? { ...item.reply.root, ...patch } : item.reply.root,
+                    },
+                } : {}),
+            };
+        });
+
+        if (mutated) {
+            this._feeds.set(column.id, newFeed);
+        }
+    }
+
+    updatePost(uri: string, patch: Record<string, unknown>) {
+        if (!uri) {
+            return;
+        }
+
+        try {
+            for (const column of this.columns) {
+                this.updatePostForColumn(column, uri, patch);
+            }
+        } catch (e) {
+            console.error(e);
+        }
+    }
+
     private updateRepostForColumn(column: Column, pulse: pulseReaction, targetUri: string) {
         const feed = this.getFeed(column.id);
         if (!feed.length) return;

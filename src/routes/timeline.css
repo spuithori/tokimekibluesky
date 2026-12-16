@@ -355,6 +355,18 @@
     }
 }
 
+.timeline__edited {
+    display: inline-flex;
+    margin-left: 4px;
+    padding: 0;
+    color: inherit;
+    vertical-align: -1px;
+
+    &:hover {
+        color: var(--primary-color);
+    }
+}
+
 .timeline__handle {
     color: var(--timeline-date-color);
     font-size: 14px;

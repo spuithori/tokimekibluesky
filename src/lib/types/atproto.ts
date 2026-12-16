@@ -105,6 +105,7 @@ export type PostView = {
     quoteCount?: number;
     bookmarkCount?: number;
     indexedAt: string;
+    editedAt?: string;
     viewer?: PostViewerState;
     labels?: Label[];
 } & Extensible;

@@ -37,7 +37,9 @@
   import VideoTimelineItem from "$lib/components/post/VideoTimelineItem.svelte";
   import {getPostState} from "$lib/classes/postState.svelte";
   import MediaTimelineSingleItem from "$lib/components/media/MediaTimelineSingleItem.svelte";
-  import {getEditPost} from "$lib/components/post/timelineUtil";
+  import {getEditPost, recordToEditorHtml} from "$lib/components/post/timelineUtil";
+  import {agentForDid, editTimeRemaining, formatEditRemaining, isEditablePost, loadPostEditTarget, postEditErrorMessage} from "$lib/postEdit";
+  import {editClock} from "$lib/components/post/editClock";
   import {autoTitle, chottoBodyToEditorHtml, chottoBodyToPlainText, longPostDeleteTargets, parseChottoBody, readChottoRef} from "$lib/chotto/chotto";
   import {fetchChottoArticle} from "$lib/chotto/mochottApi";
   import {getPollUrl} from "$lib/components/post/embedUtil";
@@ -316,6 +318,28 @@
                id: toastId,
                duration: 5000,
             })
+        }
+    }
+
+    async function startPostEdit() {
+        isMenuOpen = false;
+        const authorAgent = agentForDid($agents, data.post.author.did);
+        if (!authorAgent) {
+            return;
+        }
+
+        try {
+            const target = await loadPostEditTarget(authorAgent, data.post);
+            postState.startEdit({
+                text: recordToEditorHtml(target.record),
+                json: '',
+                lang: target.record.langs?.length ? [...target.record.langs] : 'auto',
+                selfLabels: target.lockedLabels.map(val => ({val})),
+                edit: target,
+            });
+        } catch (e) {
+            const message = postEditErrorMessage(e);
+            toast.error(message ? $_(message.key, message.values) : $_('error') + ': ' + e);
         }
     }
 
@@ -629,6 +653,16 @@
         {#snippet content()}
           <ul class="timeline-menu-list">
             {#if ($agentDidsSet.has(data.post.author.did))}
+              {#if isEditablePost(data.post, $agentDidsSet, editClock.now)}
+                <li class="timeline-menu-list__item">
+                  <button class="timeline-menu-list__button" onclick={startPostEdit}>
+                    <Pencil size="18" color="var(--text-color-1)"></Pencil>
+                    {$_('post_edit')}
+                    <span class="timeline-menu-list__remaining">{formatEditRemaining(editTimeRemaining(data.post.indexedAt, editClock.now))}</span>
+                  </button>
+                </li>
+              {/if}
+
               <li class="timeline-menu-list__item timeline-menu-list__item--delete">
                 <button class="timeline-menu-list__button" onclick={deletePostStep}>
                   <Trash2 size="18" color="var(--danger-color)"></Trash2>
@@ -827,5 +861,12 @@
 
   .timeline__item--hide {
       display: none;
+  }
+
+  .timeline-menu-list__remaining {
+      margin-left: auto;
+      padding-left: 8px;
+      color: var(--text-color-3);
+      font-variant-numeric: tabular-nums;
   }
 </style>

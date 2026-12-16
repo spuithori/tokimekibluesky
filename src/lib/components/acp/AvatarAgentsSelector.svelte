@@ -43,7 +43,7 @@
 {#if _agent}
   <div class="avatar-agents-selector-wrap" class:agents-selector-wrap--open={isOpen} aria-disabled={isDisabled}>
     <div class="avatar-agents-selector-current">
-      <button class="avatar-agents-selector-avatar" onclick={() => {isOpen = !isOpen}}>
+      <button class="avatar-agents-selector-avatar" onclick={() => {isOpen = !isOpen}} disabled={isDisabled}>
         {#if (avatar)}
           <img loading="lazy" src={avatar} alt="">
         {/if}
