@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { migrate } from './migrations';
 import { LEGACY_THEME_RKEYS } from '$lib/theme/legacyMap';
 import { createDefaultSettings, CURRENT_VERSION, DEFAULT_LABELER_SETTINGS, TOKIMEKI_LABELER_SETTINGS } from './defaults';
+import { ANNOUNCEMENT_IDS } from '$lib/announce/ids';
 
 describe('migrate', () => {
     it('returns fresh defaults for non-object input', () => {
@@ -304,5 +305,20 @@ describe('migrate v9 -> v10 (theme at-uri)', () => {
         const unknown = '00000000-0000-4000-8000-000000000000';
         expect(LEGACY_THEME_RKEYS[unknown]).toBeUndefined();
         expect(migrate({ version: 9, design: { skin: unknown } }).design.skin).toBe(unknown);
+    });
+});
+
+describe('migrate v10 -> v11 (feature announcements)', () => {
+    it('leaves every announcement unseen for a user who was here before announcements existed', () => {
+        expect(migrate({ version: 10 }).announcements.seen).toEqual([]);
+    });
+
+    it('treats a brand-new user as having seen every announcement that already exists', () => {
+        expect(migrate(undefined).announcements.seen).toEqual([...ANNOUNCEMENT_IDS]);
+    });
+
+    it('keeps what a current user has already seen', () => {
+        expect(migrate({ version: 11, announcements: { seen: ['calls'] } }).announcements.seen).toEqual(['calls']);
+        expect(migrate({ version: 11, announcements: { seen: [] } }).announcements.seen).toEqual([]);
     });
 });

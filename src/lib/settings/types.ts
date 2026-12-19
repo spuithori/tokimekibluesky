@@ -184,6 +184,10 @@ export interface CallsSettings {
     list: 'all' | 'following-or-follower' | 'mutuals';
 }
 
+export interface AnnouncementSettings {
+    seen: string[];
+}
+
 export interface Settings {
     general: GeneralSettings;
     design: DesignSettings;
@@ -197,6 +201,7 @@ export interface Settings {
     mochottPrompt: MochottPromptSettings;
     explorer: ExplorerSettings;
     calls: CallsSettings;
+    announcements: AnnouncementSettings;
     langFilter: string[];
     version: number;
 }

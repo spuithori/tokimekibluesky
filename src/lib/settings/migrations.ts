@@ -181,5 +181,10 @@ export function migrate(
         stored.version = 10;
     }
 
+    if (stored.version < 11) {
+        stored.announcements = { seen: [] };
+        stored.version = 11;
+    }
+
     return deepMerge(defaults, stored);
 }

@@ -48,6 +48,8 @@
     import BskyStatusBanner from "$lib/components/utils/BskyStatusBanner.svelte";
     import SupportPrompt from "$lib/components/utils/SupportPrompt.svelte";
     import { supportPromptState } from "$lib/support/supportPromptState.svelte";
+    import { announceState } from "$lib/announce/announceState.svelte";
+    import { loadAnnouncement } from "$lib/announce/load";
     import { mochottPromptState } from "$lib/components/mochott/mochottPromptState.svelte";
     import { bskyStatusState } from "$lib/classes/bskyStatusState.svelte";
     import { setPostState } from "$lib/classes/postState.svelte";
@@ -249,6 +251,8 @@
             !settingsStore.onboarding.completed
         ),
     );
+
+    const announcement = $derived(announceState.current);
 
     const savedScrollPositions = new Map<
         string,
@@ -495,9 +499,13 @@
         <BskyStatusBanner></BskyStatusBanner>
     {/if}
 
-    {#if appState.ready && supportPromptState.isDue && !wizardVisible && !onboardingState.tourOpen}
+    {#if appState.ready && announcement && !wizardVisible && !onboardingState.tourOpen}
+        {#await loadAnnouncement(announcement) then { Dialog, Hero }}
+            <Dialog {announcement} {Hero}></Dialog>
+        {/await}
+    {:else if appState.ready && supportPromptState.isDue && !announceState.claimed && !wizardVisible && !onboardingState.tourOpen}
         <SupportPrompt></SupportPrompt>
-    {:else if appState.ready && mochottPromptState.isDue && !wizardVisible && !onboardingState.tourOpen}
+    {:else if appState.ready && mochottPromptState.isDue && !announceState.claimed && !wizardVisible && !onboardingState.tourOpen}
         {#await import("$lib/components/mochott/MochottPrompt.svelte") then { default: MochottPrompt }}
             <MochottPrompt></MochottPrompt>
         {/await}

@@ -3,6 +3,7 @@ import { defaultReactionButtons } from '$lib/defaultSettings';
 import { isSafariOrFirefox } from '$lib/util';
 import { SUPPORTER_PLANS, TOKIMEKI_LABELER_DID } from '$lib/support/supporterLabels';
 import { FIRST_ACTIVE_DAY } from '$lib/components/mochott/mochottPrompt';
+import { ANNOUNCEMENT_IDS } from '$lib/announce/ids';
 
 export const TOKIMEKI_LABELER_SETTINGS: LabelerPreference = {
     did: TOKIMEKI_LABELER_DID,
@@ -40,7 +41,7 @@ export const DEFAULT_LABELER_SETTINGS: LabelerPreference[] = [
  * Current settings schema version. Migrations (migrations.ts) bring older
  * stored payloads up to this version before deep-merging against the defaults.
  */
-export const CURRENT_VERSION = 10;
+export const CURRENT_VERSION = 11;
 
 function detectLanguage(): string {
     return typeof navigator !== 'undefined' && navigator.language ? navigator.language : 'en';
@@ -190,6 +191,9 @@ export function createDefaultSettings(): Settings {
             stopped: [],
             incoming: 'center',
             list: 'following-or-follower',
+        },
+        announcements: {
+            seen: [...ANNOUNCEMENT_IDS],
         },
         langFilter: [],
         version: CURRENT_VERSION,

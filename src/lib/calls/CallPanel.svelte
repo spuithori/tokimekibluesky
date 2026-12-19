@@ -223,7 +223,7 @@
                         {@const profile = calls.profiles.get(entry.did)}
                         <li class="call-row" class:call-row--offline={offline}>
                             <a class="call-row__who" href="/profile/{profile?.handle ?? entry.did}">
-                                <CallAvatar did={entry.did} size={40} mark={entry.state}></CallAvatar>
+                                <CallAvatar src={profile?.avatar} size={40} mark={entry.state}></CallAvatar>
 
                                 <span class="call-row__body">
                                     <span class="call-row__name">{calls.nameOf(entry.did)}</span>

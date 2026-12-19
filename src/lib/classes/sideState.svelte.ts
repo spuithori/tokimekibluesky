@@ -6,6 +6,7 @@ export const ALL_ITEMS: SideItem[] = ['workspace', 'feeds', 'chat', 'call', 'not
 class SideState {
     items: SideItem[] = $state(DEFAULT_ITEMS);
     isTokStart = $state(false);
+    callOpen = $state(false);
 
     constructor() {
         const storageItems = localStorage.getItem('sideItems') || JSON.stringify(DEFAULT_ITEMS);

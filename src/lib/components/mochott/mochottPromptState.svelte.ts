@@ -3,6 +3,7 @@ import { agents } from '$lib/stores';
 import { settingsStore } from '$lib/settings/settings.svelte';
 import { localDayString } from '$lib/support/supportPrompt';
 import { supportPromptState } from '$lib/support/supportPromptState.svelte';
+import { announceState } from '$lib/announce/announceState.svelte';
 import { fetchPublicationState } from '$lib/chotto/mochottApi';
 import { deferMochottPrompt, isMochottPromptScheduled, recordMochottPromptClosed } from './mochottPrompt';
 
@@ -26,7 +27,7 @@ class MochottPromptState {
         }
         const prompt = settingsStore.mochottPrompt;
         const activeDays = settingsStore.support.activeDays;
-        if (supportPromptState.isDue) {
+        if (supportPromptState.isDue || announceState.claimed) {
             deferMochottPrompt(prompt, activeDays);
             return;
         }

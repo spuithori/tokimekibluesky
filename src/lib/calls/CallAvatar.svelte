@@ -1,17 +1,14 @@
 <script lang="ts">
     import type { PresenceState } from '@bluelines-stream/sdk';
-    import { calls } from './runtime.svelte';
 
     interface Props {
-        did: string;
+        src?: string;
         size: number;
         halo?: 'speaking' | 'ringing' | null;
         mark?: PresenceState | null;
     }
 
-    let { did, size, halo = null, mark = null }: Props = $props();
-
-    const avatar = $derived(calls.profiles.get(did)?.avatar);
+    let { src, size, halo = null, mark = null }: Props = $props();
 </script>
 
 <span
@@ -22,8 +19,8 @@
     style:height="{size}px"
     style:--call-wave={halo === 'ringing' ? 1 + size / 4 / (size + 8) : null}
 >
-    {#if avatar}
-        <img src={avatar} alt="" width={size} height={size} loading="lazy" />
+    {#if src}
+        <img {src} alt="" width={size} height={size} loading="lazy" />
     {/if}
 
     {#if mark && mark !== 'offline'}

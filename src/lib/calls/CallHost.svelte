@@ -4,7 +4,6 @@
     import { on } from 'svelte/events';
     import Mic from '@lucide/svelte/icons/mic';
     import MicOff from '@lucide/svelte/icons/mic-off';
-    import Phone from '@lucide/svelte/icons/phone';
     import PhoneOff from '@lucide/svelte/icons/phone-off';
     import UserPlus from '@lucide/svelte/icons/user-plus';
     import type { PresenceEntry } from '@bluelines-stream/sdk';
@@ -12,6 +11,8 @@
     import { publishState } from '$lib/classes/publishState.svelte';
     import { settingsStore } from '$lib/settings/settings.svelte';
     import CallAvatar from './CallAvatar.svelte';
+    import CallCard from './CallCard.svelte';
+    import CallIncoming from './CallIncoming.svelte';
     import { ring, ringback } from './ring';
     import { calls, type CallPerson, type LiveCall } from './runtime.svelte';
 
@@ -42,6 +43,10 @@
     function handleOf(did: string) {
         const handle = calls.profiles.get(did)?.handle;
         return handle ? `@${handle}` : '';
+    }
+
+    function avatarOf(did: string) {
+        return calls.profiles.get(did)?.avatar;
     }
 
     function titleOf(live: LiveCall) {
@@ -128,7 +133,7 @@
                     <span class="call-island__avatars" class:call-island__avatars--stack={faces.length > 1}>
                         {#each faces as person (person.did)}
                             <CallAvatar
-                                did={person.did}
+                                src={avatarOf(person.did)}
                                 size={faces.length > 1 ? 32 : 36}
                                 halo={call.speaking.includes(person.did) ? 'speaking' : person.state === 'calling' ? 'ringing' : null}
                             ></CallAvatar>
@@ -175,12 +180,12 @@
             </div>
 
             {#if open}
-                <div class="call-card">
+                <CallCard>
                     {#if adding}
                         <ul class="call-card__list" {@attach () => call.session.list(online)}>
                             {#each candidates as entry (entry.did)}
                                 <li class="call-card__row">
-                                    <CallAvatar did={entry.did} size={32} mark={entry.state}></CallAvatar>
+                                    <CallAvatar src={avatarOf(entry.did)} size={32} mark={entry.state}></CallAvatar>
                                     <span class="call-card__who">
                                         <span class="call-card__name">{calls.nameOf(entry.did)}</span>
                                         <span class="call-card__sub">{entry.note || handleOf(entry.did)}</span>
@@ -201,7 +206,7 @@
                         <ul class="call-card__list">
                             {#each call.people as person (person.did)}
                                 <li class="call-card__row">
-                                    <CallAvatar did={person.did} size={32} halo={call.speaking.includes(person.did) ? 'speaking' : null}></CallAvatar>
+                                    <CallAvatar src={avatarOf(person.did)} size={32} halo={call.speaking.includes(person.did) ? 'speaking' : null}></CallAvatar>
                                     <span class="call-card__who">
                                         <span class="call-card__name">{calls.nameOf(person.did)}</span>
                                         <span class="call-card__sub">{personLabel(person)}</span>
@@ -232,7 +237,7 @@
                             </div>
                         {/if}
                     {/if}
-                </div>
+                </CallCard>
             {/if}
         {/if}
 
@@ -252,39 +257,21 @@
 
 {#snippet incoming(call: LiveCall, center: boolean)}
     {@const group = call.raw.kind === 'group' && call.raw.members.length > 2}
-    <div class="call-card" class:call-card--center={center} role="alert" {@attach ringtone}>
-        <div class="call-card__caller">
-            <CallAvatar did={call.from} size={center ? 96 : 44} halo="ringing"></CallAvatar>
-            <span class="call-card__who">
-                <span class="call-card__name call-card__name--lg">{calls.nameOf(call.from)}</span>
-                <span class="call-card__sub">
-                    <span>{handleOf(call.from)}</span>
-                    <span class="call-card__kind">
-                        {$_(group ? 'call_group' : current ? 'call_waiting' : 'call_voice')}
-                        {#if group && call.raw.kind === 'group'}
-                            {$_('call_group_count', { count: call.raw.members.length })}
-                        {/if}
-                    </span>
-                </span>
-
-                {#if several}
-                    <span class="call-card__sub">{$_('call_to', { handle: `@${call.session.agent.handle()}` })}</span>
-                {/if}
-            </span>
-        </div>
-
-        <div class="call-card__actions">
-            <button class="call-card__action call-card__action--decline" onclick={() => call.raw.decline()}>{$_('call_decline')}</button>
-            <button class="call-card__action call-card__action--answer" onclick={() => calls.answer(call)}>
-                {#if current}
-                    {$_('call_switch')}
-                {:else}
-                    <Phone size={center ? 20 : 16} color="var(--on-accent, var(--bg-color-1))"></Phone>
-                    {$_('call_answer')}
-                {/if}
-            </button>
-        </div>
-    </div>
+    <CallIncoming
+        {center}
+        src={avatarOf(call.from)}
+        name={calls.nameOf(call.from)}
+        handle={handleOf(call.from)}
+        kind={group && call.raw.kind === 'group'
+            ? `${$_('call_group')} ${$_('call_group_count', { count: call.raw.members.length })}`
+            : $_(current ? 'call_waiting' : 'call_voice')}
+        to={several ? $_('call_to', { handle: `@${call.session.agent.handle()}` }) : undefined}
+        switching={current !== null}
+        ondecline={() => call.raw.decline()}
+        onanswer={() => calls.answer(call)}
+        role="alert"
+        {@attach ringtone}
+    ></CallIncoming>
 {/snippet}
 
 {#if current}
@@ -333,7 +320,7 @@
         color: var(--text-color-1);
         font-size: 14px;
 
-        & > * {
+        & > :global(*) {
             pointer-events: auto;
         }
 
@@ -505,30 +492,6 @@
     }
 
     .call-card {
-        order: 1;
-        width: 320px;
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
-        padding: 14px;
-        border-radius: var(--radius-overlay, 16px);
-        background-color: var(--bg-color-1);
-        box-shadow: 0 0 0 1px var(--border-color-1), 0 12px 32px rgba(0, 0, 0, .18);
-        line-height: 1.5;
-
-        @media (max-width: 767px) {
-            width: auto;
-            gap: 14px;
-            padding: 16px;
-        }
-
-        &__caller {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            min-width: 0;
-        }
-
         &__list {
             display: flex;
             flex-direction: column;
@@ -547,34 +510,6 @@
             & + & {
                 border-top: 1px solid var(--border-color-2);
             }
-        }
-
-        &__who {
-            flex: 1;
-            min-width: 0;
-            display: flex;
-            flex-direction: column;
-        }
-
-        &__name {
-            font-size: 14px;
-            font-weight: bold;
-            line-height: 1.35;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-
-            &--lg {
-                font-size: 15px;
-            }
-        }
-
-        &__sub {
-            font-size: 12.5px;
-            color: var(--text-color-3);
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
         }
 
         &__foot {
@@ -603,88 +538,6 @@
 
             &:disabled {
                 opacity: .4;
-            }
-        }
-
-        &__actions {
-            display: flex;
-            gap: 8px;
-        }
-
-        &__action {
-            flex: 1;
-            height: 40px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 6px;
-            padding: 0 12px;
-            border-radius: var(--radius-control, 8px);
-            font-size: 14px;
-            font-weight: bold;
-            white-space: nowrap;
-
-            @media (max-width: 767px) {
-                height: 48px;
-                font-size: 15px;
-            }
-
-            &--decline {
-                color: var(--danger-color);
-                background-color: var(--bg-color-2);
-            }
-
-            &--answer {
-                color: var(--on-accent, var(--bg-color-1));
-                background-color: var(--primary-color);
-            }
-        }
-
-        &--center {
-            width: 360px;
-            max-width: 100%;
-            gap: 28px;
-            padding: 36px 24px 24px;
-            border-radius: var(--radius-overlay, 24px);
-            box-shadow: 0 0 0 1px var(--border-color-1), 0 24px 64px rgba(0, 0, 0, .28);
-
-            .call-card__caller {
-                flex-direction: column;
-                gap: 18px;
-                text-align: center;
-            }
-
-            .call-card__who {
-                flex: none;
-                max-width: 100%;
-                align-items: center;
-                gap: 2px;
-            }
-
-            .call-card__name {
-                font-size: 22px;
-                white-space: normal;
-                overflow-wrap: anywhere;
-            }
-
-            .call-card__sub {
-                font-size: 14px;
-                white-space: normal;
-                overflow-wrap: anywhere;
-            }
-
-            .call-card__kind {
-                display: block;
-            }
-
-            .call-card__actions {
-                gap: 12px;
-            }
-
-            .call-card__action {
-                height: 56px;
-                gap: 8px;
-                font-size: 16px;
             }
         }
     }

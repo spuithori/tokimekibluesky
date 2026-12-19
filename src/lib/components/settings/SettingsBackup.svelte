@@ -35,7 +35,10 @@
                 return;
             }
             const isWrapped = parsed && typeof parsed === 'object' && 'settings' in parsed;
-            settingsStore.raw = migrate(isWrapped ? parsed.settings : parsed);
+            const seen = settingsStore.announcements.seen;
+            const next = migrate(isWrapped ? parsed.settings : parsed);
+            next.announcements.seen = [...new Set([...seen, ...next.announcements.seen])];
+            settingsStore.raw = next;
             if (isWrapped && parsed.muteLists) {
                 muteListsState.importLists(parsed.muteLists);
             }

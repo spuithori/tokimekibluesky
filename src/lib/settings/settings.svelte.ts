@@ -90,6 +90,9 @@ class SettingsStore {
     get calls() {
         return this.#data.calls;
     }
+    get announcements() {
+        return this.#data.announcements;
+    }
     get langFilter() {
         return this.#data.langFilter;
     }

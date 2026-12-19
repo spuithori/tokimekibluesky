@@ -32,6 +32,7 @@
   import {refreshSignal} from "$lib/refreshSignal.svelte";
   import SideWorkspace from "$lib/components/side/SideWorkspace.svelte";
   import SideCall from "$lib/components/side/SideCall.svelte";
+  import { isMobileViewport } from "$lib/viewportQuery.svelte";
 
   let { footer = false } = $props();
   let isWorkspaceModalOpen = $state(false);
@@ -39,7 +40,6 @@
   let isNotificationModalOpen = $state(false);
   let isColumnsModalOpen = $state(false);
   let isTopicModalOpen = $state(false);
-  let isCallModalOpen = $state(false);
   let isMenuOpen = $state(false);
   const columnState = getColumnState();
 
@@ -98,7 +98,7 @@
               goto('/atproto-viewer/' + $agent.did());
               break;
           case 'call':
-              isCallModalOpen = !isCallModalOpen;
+              sideState.callOpen = !sideState.callOpen;
               break;
       }
   }
@@ -234,13 +234,13 @@
   </div>
 {/if}
 
-{#if isCallModalOpen}
-  <div class="side-modal" data-glass-overlay transition:overlayFly="{{ y: 16, duration: 250 }}" use:clickOutside={{ignoreElement: '.side-nav__button--call'}} onoutclick={() => {isCallModalOpen = false}}>
+{#if sideState.callOpen && footer === isMobileViewport.current}
+  <div class="side-modal" data-glass-overlay transition:overlayFly="{{ y: 16, duration: 250 }}" use:clickOutside={{ignoreElement: '.side-nav__button--call'}} onoutclick={() => {sideState.callOpen = false}}>
     <div class="side-modal__content">
       <SideCall></SideCall>
     </div>
 
-    <button class="side-modal__close only-mobile" onclick={() => {isCallModalOpen = false}}>
+    <button class="side-modal__close only-mobile" onclick={() => {sideState.callOpen = false}}>
       <CircleX size="36" color="var(--text-color-1)"></CircleX>
     </button>
   </div>

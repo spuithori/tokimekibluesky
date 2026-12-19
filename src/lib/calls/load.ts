@@ -14,6 +14,7 @@ function ensureLocale(): Promise<void> {
     return locale;
 }
 
+export const loadCallLocale = ensureLocale;
 export const loadCallHost = () => ensureLocale().then(() => import('./CallHost.svelte'));
 export const loadCallColumn = () => ensureLocale().then(() => import('./CallColumn.svelte'));
 export const loadCallButton = () => ensureLocale().then(() => import('./CallButton.svelte'));
