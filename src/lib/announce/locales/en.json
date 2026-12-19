@@ -1,4 +1,5 @@
 {
+    "announce_label": "NEW FEATURE",
     "announce_calls_title": "Voice calls are here",
     "announce_calls_body": "TOKIMEKI now works with bluelines.stream, so you can make voice calls between Bluesky accounts. A phone button appears on the profile of anyone who uses calls. Give them a ring!",
     "announce_calls_cta": "Start calling"

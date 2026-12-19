@@ -40,6 +40,7 @@
         </div>
 
         <div class="announce__body">
+            <p class="announce__label">{$_('announce_label')}</p>
             <h2 class="announce__title" id="announce-title">{$_(`announce_${announcement.id}_title`)}</h2>
             <p class="announce__text">{$_(`announce_${announcement.id}_body`)}</p>
             <button class="button announce__cta" type="button" onclick={start}>{$_(`announce_${announcement.id}_cta`)}</button>
@@ -95,10 +96,31 @@
             @media (max-width: 767px) {
                 justify-items: stretch;
             }
+
+            @media (max-height: 600px) {
+                padding-bottom: 12px;
+            }
         }
 
         &__body {
             padding: 24px;
+
+            @media (max-height: 600px) {
+                padding-block: 16px;
+            }
+        }
+
+        &__label {
+            width: fit-content;
+            margin: 0 0 10px;
+            padding: 3px 8px;
+            font-size: 11px;
+            font-weight: 700;
+            line-height: 1.4;
+            letter-spacing: .08em;
+            color: var(--primary-color);
+            background-color: color-mix(in srgb, var(--primary-color) 12%, transparent);
+            border-radius: var(--radius-control, 6px);
         }
 
         &__title {
