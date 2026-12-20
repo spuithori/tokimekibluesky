@@ -2,6 +2,7 @@
     "call_consent_title": "Voice calls by bluelines.stream",
     "call_consent_text": "bluelines.stream is in a trial. When you connect, your browser and operating system, your country and network provider, who called whom and when, and how each call connected and its quality are recorded with your account by bluelines.stream. The audio of your calls is never recorded.",
     "call_consent_public": "Your status and note are saved to your repository as public records.",
+    "call_consent_stop": "You can stop using calls at any time by turning them off in Call settings.",
     "call_consent_terms": "Terms of Service",
     "call_consent_privacy": "Privacy Policy",
     "call_consent_agree": "Agree and turn on",

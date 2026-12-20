@@ -67,6 +67,7 @@
         {/if}
         <p class="call-consent__text">{$_('call_consent_text')}</p>
         <p class="call-consent__text">{$_('call_consent_public')}</p>
+        <p class="call-consent__text">{$_('call_consent_stop')}</p>
 
         <p class="call-consent__links">
             <a href="https://bluelines.stream/terms" target="_blank" rel="noopener noreferrer">{$_('call_consent_terms')}</a>
