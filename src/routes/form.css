@@ -224,6 +224,7 @@
     }
 
     label {
+        white-space: pre-line;
         text-align: center;
         cursor: pointer;
         font-size: 14px;

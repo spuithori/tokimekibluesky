@@ -52,7 +52,7 @@
         "@fontsource/zen-maru-gothic": "^5.2.5",
         "@ipld/dag-cbor": "^9.2.5",
         "@jsquash/webp": "^1.5.0",
-        "@lucide/svelte": "^1.40.0",
+        "@lucide/svelte": "^1.89.0",
         "@number-flow/svelte": "^0.4.0",
         "@supabase/supabase-js": "^2.114.0",
         "@sveltejs/adapter-vercel": "^6.3.4",
