@@ -5,13 +5,13 @@
   import TimelineItem from "./TimelineItem.svelte";
   import {getPostRealtime} from "$lib/realtime";
   import {isRelevantRealtimeEvent} from "$lib/realtimeGuard";
-  import {getDbFollows} from "$lib/getActorsList";
+  import {getRealtimeActors, supportsRealtimeUpdates} from "$lib/realtimeActors";
   import {playSound} from "$lib/sounds";
   import MoreDivider from "$lib/components/post/MoreDivider.svelte";
   import {isReasonRepost, isReasonPin} from "$lib/atproto-guards";
   import {toast} from "svelte-sonner";
   import {getColumnState} from "$lib/classes/columnState.svelte";
-  import {tick} from "svelte";
+  import {tick, untrack} from "svelte";
   import Infinite from "$lib/components/utils/Infinite.svelte";
   import VirtualTimeline from "$lib/components/timeline/VirtualTimeline.svelte";
   import {isVirtualTimelineEnabled} from "$lib/components/timeline/virtualGate";
@@ -30,8 +30,8 @@
   const column = $derived(columnProp ?? columnState.getColumn(index));
   const useVirtualList = $derived(isVirtualTimelineEnabled(column));
   let isActorsListFinished = false;
-  let actorsDid: string | undefined = undefined;
-  let actors = [];
+  let realtimeSession: object | undefined;
+  let actors: string[] = [];
   let actorsSet: Set<string> = new Set();
   let realtimeCounter = 0;
   let isDividerLoading = $state(false);
@@ -39,19 +39,35 @@
   let controller: null | AbortController = null;
 
   $effect(() => {
-      insertRealtimeData($realtime);
+      const event = $realtime;
+      untrack(() => insertRealtimeData(event));
   })
 
   $effect(() => {
-      const did = _agent?.did?.();
+      const agent = _agent;
+      const did = agent?.did?.();
+      const algorithm = { ...column.algorithm };
+      const enabled = column.settings?.autoRefresh === -1;
+      isActorsListFinished = false;
+      actors = [];
+      actorsSet = new Set();
+      realtimeCounter = 0;
+      realtimeSession = undefined;
 
-      if (column.settings?.autoRefresh !== -1 || !did || actorsDid === did) {
+      if (!enabled || !did || !supportsRealtimeUpdates(algorithm.type)) {
           return;
       }
 
-      actorsDid = did;
-      isActorsListFinished = false;
-      getActors();
+      const session = {};
+      realtimeSession = session;
+      getRealtimeActors(algorithm, agent).then(value => {
+          if (realtimeSession !== session) return;
+          actors = value;
+          actorsSet = new Set(value);
+          isActorsListFinished = true;
+      }).catch(console.error);
+
+      return () => { realtimeSession = undefined; };
   })
 
   $effect(() => {
@@ -75,20 +91,22 @@
   })
 
   function insertRealtimeData(realtime) {
-      if (!isActorsListFinished) {
+      if (!isActorsListFinished || column.settings?.autoRefresh !== -1) {
           return false;
       }
 
-      if (!isRelevantRealtimeEvent(realtime, actorsSet)) {
+      if (!isRelevantRealtimeEvent(realtime, actorsSet, column.algorithm.type)) {
           return false;
       }
 
+      const session = realtimeSession;
       getPostRealtime(realtime, actors, _agent)
           .then(value => {
-              if (!value) {
+              if (!value || session !== realtimeSession || column.settings?.autoRefresh !== -1) {
                   return false;
               }
 
+              if (columnState.getFeed(column.id).some(feed => isDuplicatePost(feed, value))) return false;
               columnState.updateFeed(column.id, f => { f.unshift(value); });
               realtimeCounter = realtimeCounter + 1;
 
@@ -97,6 +115,7 @@
 
                   _agent.getTimeline({limit: 20, cursor: '', algorithm: column.algorithm})
                       .then((res) => {
+                          if (session !== realtimeSession) return;
                           const refPost = res.feed.slice(-1)[0];
                           const cursor = res.cursor;
                           let i = 0;
@@ -114,13 +133,13 @@
                           });
 
                           releaseOldPosts();
-                      });
+                      }).catch(console.error);
               }
 
               if (column.settings?.playSound) {
                   playSound(value?.post.indexedAt, column.lastRefresh, column.settings.playSound)
               }
-          });
+          }).catch(console.error);
   }
 
   function getReleaseScrollElement(): HTMLElement {
@@ -150,19 +169,6 @@
           columnState.updateFeed(column.id, f => { f.splice(plan.spliceStart); });
           column.data.cursor = plan.cursor;
       }
-  }
-
-  async function getActors() {
-      if (column.algorithm.type === 'default') {
-          actors = await getDbFollows(_agent);
-      }
-
-      if (column.algorithm.type === 'officialList') {
-          actors = await _agent.getListActors(column.algorithm.algorithm);
-
-      }
-      actorsSet = new Set(actors);
-      isActorsListFinished = true;
   }
 
   function handleDividerClick(index, cursor, pos) {
