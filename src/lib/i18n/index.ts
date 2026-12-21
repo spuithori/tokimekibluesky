@@ -34,7 +34,10 @@ export const localeSources: Record<string, DictionarySource[] | string> = {
         () => import('./locales/labeling/en.json'),
         () => import('./locales/labelingInfo/en.json'),
     ],
-    pt: [dictionaryFromUrl(ptUrl)],
+    pt: [
+        dictionaryFromUrl(ptUrl),
+        () => import('./locales/languageMap/pt.json'),
+    ],
     'pt-BR': 'pt',
     ko: [
         dictionaryFromUrl(koUrl),

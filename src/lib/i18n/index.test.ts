@@ -26,7 +26,7 @@ afterEach(() => {
 const FETCHED: Record<string, string[]> = {
     ja: ['ja.json', 'languageMap/ja.json', 'labeling/ja.json', 'labelingInfo/ja.json'],
     en: ['en.json', 'languageMap/en.json', 'labeling/en.json', 'labelingInfo/en.json'],
-    pt: ['pt.json'],
+    pt: ['pt.json', 'languageMap/pt.json'],
     ko: ['ko-kr.json', 'languageMap/ko-kr.json'],
     fa: ['fa.json'],
     ar: ['ar.json'],
