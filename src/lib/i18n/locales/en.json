@@ -1643,5 +1643,10 @@
     "post_edit_history_original": "Original",
     "post_edit_history_alt_changed": "ALT text edited",
     "post_edit_history_lang_changed": "Language changed",
-    "post_edit_history_failed": "Couldn't load the edit history"
+    "post_edit_history_failed": "Couldn't load the edit history",
+    "emoji_picker": "Emoji",
+    "emoji_frequent": "Frequently used",
+    "emoji_skin_tone": "Skin tone",
+    "emoji_skin_tone_default": "Default skin tone",
+    "emoji_load_failed": "Couldn’t load emoji"
 }

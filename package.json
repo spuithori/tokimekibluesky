@@ -44,7 +44,6 @@
     "dependencies": {
         "@atpassport/client": "^0.2.3",
         "@bluelines-stream/sdk": "0.0.6",
-        "@emoji-mart/data": "^1.2.1",
         "@fontsource-variable/inter": "^5.2.5",
         "@fontsource-variable/murecho": "^5.2.5",
         "@fontsource-variable/noto-sans-jp": "^5.2.5",
@@ -72,7 +71,6 @@
         "dexie": "^4.0.11",
         "embla-carousel-svelte": "^8.6.0",
         "embla-carousel-wheel-gestures": "^8.1.0",
-        "emoji-mart": "^5.6.0",
         "ffmpeg-static": "^5.3.0",
         "ffprobe-static": "^3.1.0",
         "google-auth-library": "^10.6.2",

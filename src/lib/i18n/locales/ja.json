@@ -1643,5 +1643,10 @@
     "post_edit_history_original": "元の投稿",
     "post_edit_history_alt_changed": "ALTを変更",
     "post_edit_history_lang_changed": "言語を変更",
-    "post_edit_history_failed": "編集履歴を読み込めませんでした"
+    "post_edit_history_failed": "編集履歴を読み込めませんでした",
+    "emoji_picker": "絵文字",
+    "emoji_frequent": "よく使う絵文字",
+    "emoji_skin_tone": "肌の色",
+    "emoji_skin_tone_default": "標準の色",
+    "emoji_load_failed": "絵文字を読み込めませんでした"
 }

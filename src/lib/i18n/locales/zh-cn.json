@@ -793,5 +793,10 @@
   "poll_creating": "正在创建投票...",
   "poll_message_for_external": "发起投票",
   "poll_media_conflict": "投票不能与图片/视频同时发布",
-  "kakizome": "新年寄语"
+  "kakizome": "新年寄语",
+  "emoji_picker": "表情符号",
+  "emoji_frequent": "常用",
+  "emoji_skin_tone": "肤色",
+  "emoji_skin_tone_default": "默认肤色",
+  "emoji_load_failed": "无法加载表情符号"
 }

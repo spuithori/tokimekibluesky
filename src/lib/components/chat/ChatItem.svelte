@@ -55,7 +55,7 @@
             event.currentTarget as HTMLElement
         ).getBoundingClientRect();
         const PICKER_WIDTH = 352;
-        const PICKER_HEIGHT = Math.min(435, window.innerHeight * 0.6);
+        const PICKER_HEIGHT = Math.min(420, window.innerHeight * 0.6);
         const x = Math.min(
             Math.max(8, rect.left + rect.width / 2 - PICKER_WIDTH / 2),
             Math.max(8, window.innerWidth - PICKER_WIDTH - 8),
@@ -104,7 +104,7 @@
 
     async function handleEmojiPick(emoji) {
         isEmojiPickerOpen = false;
-        await toggleReaction(emoji.native);
+        await toggleReaction(emoji.char);
     }
 
     function hasMyReaction(emoji: string) {
@@ -325,7 +325,7 @@
         </div>
 
         {#if isEmojiPickerOpen}
-            {#await import("$lib/components/publish/EmojiPicker.svelte") then { default: EmojiPicker }}
+            {#await import("$lib/emoji/EmojiPicker.svelte") then { default: EmojiPicker }}
                 <div
                     class="chat-emoji-picker"
                     {@attach (node: HTMLElement) => {
@@ -335,7 +335,7 @@
                 >
                     <EmojiPicker
                         onpick={handleEmojiPick}
-                        onoutclick={() => {
+                        onclose={() => {
                             isEmojiPickerOpen = false;
                         }}
                     ></EmojiPicker>
@@ -556,14 +556,6 @@
         top: 0;
         z-index: 100;
 
-        :global(.emoji-picker-wrap) {
-            position: static;
-        }
-
-        :global(em-emoji-picker) {
-            max-width: calc(100vw - 16px);
-            height: min(435px, 60dvh);
-        }
     }
 
     .chat-item-menu {

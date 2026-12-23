@@ -212,5 +212,10 @@
   "use_absolute_time": "Use absolute time",
   "realtime_follows_count": "Follows count",
   "realtime_follows_refresh": "Refresh follows",
-  "feature_request_form": "Feature request form"
+  "feature_request_form": "Feature request form",
+  "emoji_picker": "ایموجی",
+  "emoji_frequent": "پراستفاده‌ها",
+  "emoji_skin_tone": "رنگ پوست",
+  "emoji_skin_tone_default": "رنگ پیش‌فرض",
+  "emoji_load_failed": "بارگیری ایموجی‌ها ممکن نشد"
 }

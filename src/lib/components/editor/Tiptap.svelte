@@ -1,6 +1,6 @@
 <script lang="ts">
     import CornerDownLeft from '@lucide/svelte/icons/corner-down-left';
-  import {_} from 'tokimeki-i18n';
+  import {_, locale} from 'tokimeki-i18n';
   import {onMount, onDestroy} from 'svelte'
   import {Editor} from '@tiptap/core'
   import Link from '@tiptap/extension-link';
@@ -32,6 +32,9 @@
   import Brush from '@lucide/svelte/icons/brush';
   import LoadingSpinner from "$lib/components/ui/LoadingSpinner.svelte";
   import EmojiList from "$lib/components/editor/EmojiList.svelte";
+  import {loadEmojis} from "$lib/emoji/data";
+  import {suggestEmojis} from "$lib/emoji/suggest";
+  import {publishState} from "$lib/classes/publishState.svelte";
   import KakuDrawModal from "$lib/components/editor/KakuDrawModal.svelte";
   import {settingsStore} from "$lib/settings/settings.svelte";
 
@@ -84,6 +87,8 @@
     let isGiphyPickerOpen = $state(false);
     let isLinkActive = $state(false);
     let isEmojiPickerOpen = $state(false);
+    let emojiButton = $state<HTMLElement>();
+    let emojiPicker = $state<HTMLElement>();
     let isKakuDrawOpen = $state(false);
     let isFocus = $state(false);
 
@@ -267,16 +272,7 @@
                 UndoRedo,
                 Emoji.configure({
                     suggestion: {
-                        items: ({editor, query}) => {
-                            return editor.storage.emoji.emojis
-                                .filter(({ shortcodes, tags }) => {
-                                    return (
-                                        shortcodes.find(shortcode => shortcode.startsWith(query.toLowerCase())) ||
-                                        tags.find(tag => tag.startsWith(query.toLowerCase()))
-                                    )
-                                })
-                                .slice(0, 8);
-                        },
+                        items: ({query}) => suggestEmojis($locale, query),
                         render: () => {
                             return {
                                 onStart: props => {
@@ -291,7 +287,7 @@
                                         return
                                     }
 
-                                    emojiProps = props;
+                                    emojiProps = props.loading ? {...props, items: emojiProps?.items ?? []} : props;
                                 },
                                 onExit() {
                                     emojiProps = null;
@@ -302,7 +298,7 @@
                                         return true;
                                     }
 
-                                    return emojiList.handleKeyDown(props)
+                                    return emojiList?.handleKeyDown(props) ?? false;
                                 }
                             }
                         }
@@ -381,8 +377,21 @@
         editor.chain().focus().insertContent('#').run();
     }
 
+    function closeEmojiPicker() {
+        const wasInside = emojiPicker?.contains(document.activeElement);
+        isEmojiPickerOpen = false;
+        if (wasInside) {
+            editor.commands.focus();
+        }
+    }
+
+    function warmEmojiPicker() {
+        import('$lib/emoji/EmojiPicker.svelte').catch(() => {});
+        loadEmojis($locale).catch(() => {});
+    }
+
     function handleEmojiPick(emoji) {
-        editor.commands.insertContent(emoji.native);
+        editor.commands.insertContent(emoji.char);
     }
 </script>
 
@@ -429,7 +438,7 @@
         <Hash size="20" color="var(--publish-tool-button-color)"></Hash>
       </button>
 
-      <button class="editor-menu-button" onclick={() => {isEmojiPickerOpen = !isEmojiPickerOpen}}>
+      <button class="editor-menu-button" bind:this={emojiButton} onpointerenter={warmEmojiPicker} onclick={() => {isEmojiPickerOpen = !isEmojiPickerOpen}}>
         <Laugh size="20" color="var(--publish-tool-button-color)"></Laugh>
       </button>
 
@@ -470,8 +479,10 @@
 </EditorBar>
 
 {#if (isEmojiPickerOpen)}
-    {#await import('$lib/components/publish/EmojiPicker.svelte') then { default: EmojiPicker }}
-        <EmojiPicker onpick={handleEmojiPick} onoutclick={() => {isEmojiPickerOpen = !isEmojiPickerOpen}}></EmojiPicker>
+    {#await import('$lib/emoji/EmojiPicker.svelte') then { default: EmojiPicker }}
+        <div class="emoji-picker-wrap" bind:this={emojiPicker} class:emoji-picker-wrap--sidebar={publishState.layout === 'left'} class:emoji-picker-wrap--popup={publishState.layout === 'popup'}>
+            <EmojiPicker onpick={handleEmojiPick} onclose={closeEmojiPicker} ignore={emojiButton}></EmojiPicker>
+        </div>
     {/await}
 {/if}
 

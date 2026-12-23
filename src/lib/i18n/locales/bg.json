@@ -599,5 +599,10 @@
   "social_proof_users": "Свързани потребители",
   "social_proof_text": "Следван от {name} и {count} други",
   "settings_news": "Бележки за версията",
-  "settings_about_description": "Updates are hosted by WhiteWind, a blogging service provided by AT Protocol."
+  "settings_about_description": "Updates are hosted by WhiteWind, a blogging service provided by AT Protocol.",
+  "emoji_picker": "Емоджи",
+  "emoji_frequent": "Често използвани",
+  "emoji_skin_tone": "Цвят на кожата",
+  "emoji_skin_tone_default": "Цвят по подразбиране",
+  "emoji_load_failed": "Емоджитата не можаха да се заредят"
 }

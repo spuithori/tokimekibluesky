@@ -658,5 +658,10 @@
   "theme_for_bubble": "Optimized for Bubble",
   "pinned_feed": "Pinned Feeds",
   "topic": "Topics",
-  "tokmek": "TokMek"
+  "tokmek": "TokMek",
+  "emoji_picker": "Эмодзи",
+  "emoji_frequent": "Часто используемые",
+  "emoji_skin_tone": "Цвет кожи",
+  "emoji_skin_tone_default": "Цвет по умолчанию",
+  "emoji_load_failed": "Не удалось загрузить эмодзи"
 }

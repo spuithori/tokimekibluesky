@@ -689,5 +689,10 @@
   "export": "Exporter",
   "success_mute_on_menu": "Cet utilisateur a été masqué. Vous pouvez le ré-afficher depuis les paramètres de modération.",
   "success_block_on_menu": "Cet utilisateur a été bloqué. Vous pouvez le débloquer depuis les paramètres de modération.",
-  "search_filter_language": "Chercher les posts en {lang}"
+  "search_filter_language": "Chercher les posts en {lang}",
+  "emoji_picker": "Émojis",
+  "emoji_frequent": "Fréquemment utilisés",
+  "emoji_skin_tone": "Couleur de peau",
+  "emoji_skin_tone_default": "Couleur par défaut",
+  "emoji_load_failed": "Impossible de charger les émojis"
 }

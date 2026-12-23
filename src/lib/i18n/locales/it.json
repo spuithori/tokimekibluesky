@@ -792,5 +792,10 @@
   "poll_creating": "Creazione sondaggio...",
   "poll_message_for_external": "Facciamo un sondaggio",
   "poll_media_conflict": "I sondaggi non possono essere pubblicati con immagini/video",
-  "kakizome": "Calligrafia di Capodanno"
+  "kakizome": "Calligrafia di Capodanno",
+  "emoji_picker": "Emoji",
+  "emoji_frequent": "Usate di frequente",
+  "emoji_skin_tone": "Tono della pelle",
+  "emoji_skin_tone_default": "Tono predefinito",
+  "emoji_load_failed": "Impossibile caricare le emoji"
 }

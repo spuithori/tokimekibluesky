@@ -2,9 +2,13 @@
     import type { ClientRectObject, VirtualElement } from 'svelte-floating-ui/core'
     import { offset, flip } from "svelte-floating-ui/dom";
     import { createFloatingActions } from 'svelte-floating-ui'
+    import { recordUse } from '$lib/emoji/usage';
 
     let { props } = $props();
-    let selectedIndex = $state(0);
+    let selectedIndex = $derived.by(() => {
+        void props;
+        return 0;
+    });
     const _props = $state(props);
 
     const [floatingRef, floatingContent] = createFloatingActions({
@@ -31,56 +35,43 @@
     floatingRef(virtualElement);
 
     function selectItem(index) {
-        if (!props?.items) {
-            return false;
-        }
-
-        const item = props.items[index];
+        const item = props?.items?.[index];
 
         if (item) {
+            recordUse(item.char);
             props.command({emoji: item.emoji});
         }
     }
 
     export function handleKeyDown({ event }) {
+        const count = props?.items?.length ?? 0;
+
+        if (!count) {
+            return false;
+        }
+
         if (event.key === 'ArrowUp') {
-            if (_props?.items) {
-                handleArrowUp();
-                return true;
-            }
+            selectedIndex = (selectedIndex + count - 1) % count;
+            return true;
         }
 
         if (event.key === 'ArrowDown') {
-            if (_props?.items) {
-                handleArrowDown();
-                return true;
-            }
+            selectedIndex = (selectedIndex + 1) % count;
+            return true;
         }
 
         if (event.key === 'Enter' && !event.ctrlKey) {
-            handleEnter();
-            if (_props?.items) {
-                return true;
-            }
+            selectItem(selectedIndex);
+            return true;
         }
-    }
 
-    function handleArrowUp() {
-        selectedIndex = ((selectedIndex + props.items.length) - 1) % props.items.length
-    }
-
-    function handleArrowDown() {
-        selectedIndex = (selectedIndex + 1) % props.items.length
-    }
-
-    function handleEnter() {
-        selectItem(selectedIndex);
+        return false;
     }
 </script>
 
-{#if props?.items}
+{#if props?.items?.length}
   <div class="emoji-list" use:floatingContent>
-    {#each props.items as item, index}
+    {#each props.items as item, index (item.char)}
       <button class="emoji-list__item" class:emoji-list__item--selected={index === selectedIndex} onclick={() => {selectItem(index)}}>
         <span class="emoji-list__emoji">{item.emoji}</span>
         <span class="emoji-list__name">{item.name}</span>

@@ -469,5 +469,10 @@
   "thread_gate_modal_description": "이 게시물에 회신할 수 있는 계정을 선택합니다.",
   "advanced_break_title": "실험적: 일본어의 고도의 개행 제어",
   "advanced_break_description": "기계 학습을 이용한 자연스러운 반환이 활성화됩니다.Chrome, Edge 계열만 지원.",
-  "workspace_help": "워크스페이스 란"
+  "workspace_help": "워크스페이스 란",
+  "emoji_picker": "이모지",
+  "emoji_frequent": "자주 사용하는 항목",
+  "emoji_skin_tone": "피부색",
+  "emoji_skin_tone_default": "기본 피부색",
+  "emoji_load_failed": "이모지를 불러오지 못했습니다"
 }

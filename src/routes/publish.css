@@ -240,8 +240,10 @@
     right: 0;
 
     @media (max-width: 767px) {
+        --emoji-picker-width: 100%;
+        --emoji-picker-max-width: none;
         bottom: auto;
-        right: auto;
+        right: 0;
         left: 0;
         top: 40px;
     }
@@ -251,17 +253,14 @@
         right: 0;
         top: calc(100% - 48px);
 
-        em-emoji-picker {
-            width: 100%;
-        }
+        --emoji-picker-width: 100%;
+        --emoji-picker-max-width: none;
     }
 
     &--popup {
-        em-emoji-picker {
-            width: 400px;
-            max-width: 90vw;
-            height: 300px;
-        }
+        --emoji-picker-width: 400px;
+        --emoji-picker-max-width: 90vw;
+        --emoji-picker-height: 300px;
     }
 }
 

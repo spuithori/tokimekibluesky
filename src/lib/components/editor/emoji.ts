@@ -2,7 +2,6 @@ import {Node} from '@tiptap/core';
 import type {DOMOutputSpec, Node as ProseMirrorNode} from '@tiptap/pm/model';
 import { PluginKey } from '@tiptap/pm/state';
 import Suggestion, {type SuggestionOptions } from '@tiptap/suggestion';
-import {EMOJI_LIST} from "$lib/components/editor/emojiData";
 
 export type EmojiOptions = {
     HTMLAttributes: Record<string, any>
@@ -55,11 +54,6 @@ export const Emoji = Node.create<EmojiOptions>({
                     return allow;
                 },
             },
-        }
-    },
-    addStorage() {
-        return {
-            emojis: EMOJI_LIST,
         }
     },
     addProseMirrorPlugins() {

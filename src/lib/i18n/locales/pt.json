@@ -1643,5 +1643,10 @@
   "post_edit_history_original": "Original",
   "post_edit_history_alt_changed": "Texto alternativo alterado",
   "post_edit_history_lang_changed": "Idioma alterado",
-  "post_edit_history_failed": "Não foi possível carregar o histórico de edições"
+  "post_edit_history_failed": "Não foi possível carregar o histórico de edições",
+  "emoji_picker": "Emoji",
+  "emoji_frequent": "Usados com frequência",
+  "emoji_skin_tone": "Tom de pele",
+  "emoji_skin_tone_default": "Tom padrão",
+  "emoji_load_failed": "Não foi possível carregar os emojis"
 }
