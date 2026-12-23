@@ -2,13 +2,14 @@
     import {agent} from '$lib/stores';
     import {onDestroy, onMount} from "svelte";
     import {createDebouncedSearch} from "$lib/typeaheadSearch";
-    import type {ProfileView, ProfileViewBasic} from "$lib/types/atproto";
+    import type {ListItemView, ProfileView, ProfileViewBasic} from "$lib/types/atproto";
     import ListMember from "./ListMember.svelte";
     import { toast } from "svelte-sonner";
     import {_} from "tokimeki-i18n";
     import OfficialListMenu from "$lib/components/list/OfficialListMenu.svelte";
     import Modal from "$lib/components/ui/Modal.svelte";
     import LoadingSpinner from "$lib/components/ui/LoadingSpinner.svelte";
+    import {LIST_COLLECTION, applyWrites, fetchList, memberWrites, patchWrite, uniqueSubjects} from "$lib/listRecords";
 
     let isDisabled = $state(false);
     interface Props {
@@ -21,7 +22,8 @@
     let { _agent = $agent, purpose = 'app.bsky.graph.defs#curatelist', uri = $bindable(''), onclose }: Props = $props();
     let name = $state('new list');
     let members = $state<ProfileView[]>([]);
-    let existingMembers = $state([]);
+    let items: ListItemView[] = [];
+    let savedName = '';
     let search = $state('');
     let searchMembers = $state<ProfileViewBasic[]>([]);
     let ready = $state(false);
@@ -33,15 +35,11 @@
 
         try {
             if (uri) {
-                const res = await _agent.xrpc.get('app.bsky.graph.getList', {list: uri, limit: 100});
-                const items = res.items;
+                const res = await fetchList(_agent, uri);
                 name = res.list.name;
-
-                members = items.map(item => {
-                    return item.subject;
-                })
-
-                existingMembers = await getExistingListItemUris(uri);
+                savedName = name;
+                items = res.items;
+                members = uniqueSubjects(items);
             }
         } catch (e) {
             console.error(e);
@@ -53,32 +51,6 @@
         isDisabled = false;
         ready = true;
     })
-
-    async function getExistingListItemUris(uri) {
-        let items = [];
-
-        for (let cursor; cursor !== null;) {
-            const res = await _agent.xrpc.get('com.atproto.repo.listRecords', {
-                collection: 'app.bsky.graph.listitem',
-                repo: _agent.did(),
-                cursor: cursor,
-                limit: 100,
-            })
-
-            res.records.forEach(record => {
-                if (record.value?.list === uri) {
-                    items = [...items, {
-                        uri: record.uri,
-                        did: record.value.subject,
-                    }]
-                }
-
-            });
-            cursor = res?.cursor || null;
-        }
-
-        return items;
-    }
 
     function handleListChange() {
         exportText = JSON.stringify(members.map(member => member.did));
@@ -143,56 +115,13 @@
                 return false;
             }
 
-            if (uri) {
-                const rkey = uri.split('/').slice(-1)[0];
+            const writes = memberWrites(listUri, items, members);
 
-                await _agent.xrpc.post('com.atproto.repo.putRecord', {
-                    repo: _agent.did(),
-                    rkey: rkey,
-                    collection: 'app.bsky.graph.list',
-                    record: {
-                        name: name,
-                        purpose: purpose,
-                        createdAt: new Date().toISOString(),
-                    },
-                })
+            if (uri && name !== savedName) {
+                writes.unshift(await patchWrite(_agent, uri, LIST_COLLECTION, { name }));
             }
 
-            let writes = [];
-
-            if (existingMembers.length) {
-                existingMembers.forEach(member => {
-                    if (!members.some(_member => member.did === _member.did)) {
-                        writes = [...writes,  {
-                            $type: 'com.atproto.repo.applyWrites#delete',
-                            collection: 'app.bsky.graph.listitem',
-                            rkey: member.uri.split('/').slice(-1)[0],
-                        }]
-                    }
-                })
-            }
-
-            members.forEach(member => {
-                if (!existingMembers.some(_member => member.did === _member.did)) {
-                    writes = [...writes,  {
-                        $type: 'com.atproto.repo.applyWrites#create',
-                        collection: 'app.bsky.graph.listitem',
-                        value: {
-                            subject: member.did,
-                            list: listUri,
-                            createdAt: new Date().toISOString(),
-                        }
-                    }]
-                }
-            });
-
-            if (writes.length) {
-                console.log(writes);
-                const res = await _agent.xrpc.post('com.atproto.repo.applyWrites', {
-                    repo: _agent.did() as string,
-                    writes: writes,
-                });
-            }
+            await applyWrites(_agent, writes);
 
             isDisabled = false;
             onclose?.();
@@ -294,7 +223,7 @@
       </div>
     </div>
 
-    <OfficialListMenu {_agent} {uri} {existingMembers} {onclose}></OfficialListMenu>
+    <OfficialListMenu {_agent} {uri} {onclose}></OfficialListMenu>
   {:else}
     <LoadingSpinner></LoadingSpinner>
   {/if}

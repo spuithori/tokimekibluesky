@@ -38,7 +38,6 @@
   let isFollowingAll = $state(false);
   let isFollowingProgress = $state(false);
   let isOwner = $state(starterPack?.creator?.did === $agent.did());
-  let existingMembers = $state<any[]>([]);
   let members = $state<ProfileView[]>([]);
   let membersCursor = $state('');
   let listUri = $state('');
@@ -79,14 +78,6 @@
       title = starterPack.record?.name || '';
 
       isOwner = starterPack.creator?.did === $agent.did();
-
-      if (isOwner) {
-        try {
-          existingMembers = await getExistingListItemUris(starterPack.record?.list || starterPack.list?.uri);
-        } catch (e) {
-          console.error(e);
-        }
-      }
 
       listUri = starterPack.record?.list || starterPack.list?.uri;
 
@@ -170,25 +161,6 @@
     isFollowingProgress = false;
   }
 
-  async function getExistingListItemUris(listUri) {
-    let items = [];
-    for (let cursor; cursor !== null;) {
-      const res = await $agent.xrpc.get('com.atproto.repo.listRecords', {
-        collection: 'app.bsky.graph.listitem',
-        repo: $agent.did(),
-        cursor: cursor,
-        limit: 100,
-      });
-      res.records.forEach(record => {
-        if (record.value?.list === listUri) {
-          items = [...items, { uri: record.uri, did: record.value.subject }];
-        }
-      });
-      cursor = res?.cursor || null;
-    }
-    return items;
-  }
-
   async function handleLoadMoreMembers(loaded, complete) {
     if (!listUri || !membersCursor) {
       complete();
@@ -236,10 +208,6 @@
         members = listRes.items.map(item => item.subject);
         membersCursor = listRes.cursor || '';
       }
-
-      if (isOwner) {
-        existingMembers = await getExistingListItemUris(starterPack.record?.list || starterPack.list?.uri);
-      }
     } catch (e) {
       console.error(e);
     }
@@ -283,7 +251,7 @@
         {/if}
       </div>
 
-      <StarterPackMenu uri={starterPack.uri} cid={starterPack.cid || ''} listUri={starterPack.record?.list || starterPack.list?.uri || ''} {existingMembers} {isOwner} onclose={handleMenuClose}></StarterPackMenu>
+      <StarterPackMenu uri={starterPack.uri} cid={starterPack.cid || ''} listUri={starterPack.record?.list || starterPack.list?.uri || ''} {isOwner} onclose={handleMenuClose}></StarterPackMenu>
     </div>
 
     <ul class="profile-tab">

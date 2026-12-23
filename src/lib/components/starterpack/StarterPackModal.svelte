@@ -2,12 +2,13 @@
     import {agent} from '$lib/stores';
     import {onDestroy, onMount} from "svelte";
     import {createDebouncedSearch} from "$lib/typeaheadSearch";
-    import type {GeneratorView, ProfileView, ProfileViewBasic} from "$lib/types/atproto";
+    import type {GeneratorView, ListItemView, ProfileView, ProfileViewBasic} from "$lib/types/atproto";
     import ListMember from "$lib/components/list/ListMember.svelte";
     import { toast } from "svelte-sonner";
     import {_} from "tokimeki-i18n";
     import Modal from "$lib/components/ui/Modal.svelte";
     import LoadingSpinner from "$lib/components/ui/LoadingSpinner.svelte";
+    import {LIST_COLLECTION, STARTER_PACK_COLLECTION, applyWrites, fetchList, memberWrites, patchWrite, uniqueSubjects} from "$lib/listRecords";
 
     let isDisabled = $state(false);
     interface Props {
@@ -24,7 +25,8 @@
     let name = $state('');
     let description = $state('');
     let members = $state<ProfileView[]>([]);
-    let existingMembers = $state([]);
+    let items: ListItemView[] = [];
+    let saved = {name: '', description: '', feeds: ''};
     let feeds = $state<GeneratorView[]>([]);
     let search = $state('');
     let feedSearch = $state('');
@@ -48,16 +50,18 @@
                     feeds = sp.feeds;
                 }
 
+                saved = {name, description, feeds: feedUris()};
+
                 if (listUri) {
-                    const listRes = await _agent.xrpc.get('app.bsky.graph.getList', {list: listUri, limit: 100});
-                    members = listRes.items.map(item => item.subject);
-                    existingMembers = await getExistingListItemUris(listUri);
+                    items = (await fetchList(_agent, listUri)).items;
+                    members = uniqueSubjects(items);
                 }
             }
         } catch (e) {
             console.error(e);
             toast.error(String(e));
             uri = '';
+            listUri = '';
             members = [];
         }
 
@@ -65,29 +69,8 @@
         ready = true;
     })
 
-    async function getExistingListItemUris(listUri) {
-        let items = [];
-
-        for (let cursor; cursor !== null;) {
-            const res = await _agent.xrpc.get('com.atproto.repo.listRecords', {
-                collection: 'app.bsky.graph.listitem',
-                repo: _agent.did(),
-                cursor: cursor,
-                limit: 100,
-            })
-
-            res.records.forEach(record => {
-                if (record.value?.list === listUri) {
-                    items = [...items, {
-                        uri: record.uri,
-                        did: record.value.subject,
-                    }]
-                }
-            });
-            cursor = res?.cursor || null;
-        }
-
-        return items;
+    function feedUris() {
+        return feeds.map(feed => feed.uri).join();
     }
 
     const memberSearch = createDebouncedSearch(
@@ -185,79 +168,39 @@
                 return false;
             }
 
-            if (listUri) {
-                const rkey = listUri.split('/').slice(-1)[0];
-                await _agent.xrpc.post('com.atproto.repo.putRecord', {
-                    repo: _agent.did(),
-                    rkey: rkey,
-                    collection: 'app.bsky.graph.list',
-                    record: {
-                        $type: 'app.bsky.graph.list',
-                        name: name,
-                        purpose: 'app.bsky.graph.defs#curatelist',
+            const writes = memberWrites(currentListUri, items, members);
+            const feedRefs = feeds.length ? feeds.map(feed => ({uri: feed.uri})) : undefined;
+
+            if (listUri && name !== saved.name) {
+                writes.push(await patchWrite(_agent, listUri, LIST_COLLECTION, {name}));
+            }
+
+            if (uri) {
+                const patch = {
+                    ...(name !== saved.name && {name}),
+                    ...(description !== saved.description && {description: description || undefined, descriptionFacets: undefined}),
+                    ...(feedUris() !== saved.feeds && {feeds: feedRefs}),
+                };
+
+                if (Object.keys(patch).length) {
+                    writes.push(await patchWrite(_agent, uri, STARTER_PACK_COLLECTION, patch));
+                }
+            } else {
+                writes.push({
+                    $type: 'com.atproto.repo.applyWrites#create',
+                    collection: STARTER_PACK_COLLECTION,
+                    value: {
+                        $type: STARTER_PACK_COLLECTION,
+                        name,
+                        description: description || undefined,
+                        list: currentListUri,
+                        feeds: feedRefs,
                         createdAt: new Date().toISOString(),
                     },
                 });
             }
 
-            let writes = [];
-
-            if (existingMembers.length) {
-                existingMembers.forEach(member => {
-                    if (!members.some(_member => member.did === _member.did)) {
-                        writes = [...writes,  {
-                            $type: 'com.atproto.repo.applyWrites#delete',
-                            collection: 'app.bsky.graph.listitem',
-                            rkey: member.uri.split('/').slice(-1)[0],
-                        }]
-                    }
-                })
-            }
-
-            members.forEach(member => {
-                if (!existingMembers.some(_member => member.did === _member.did)) {
-                    writes = [...writes,  {
-                        $type: 'com.atproto.repo.applyWrites#create',
-                        collection: 'app.bsky.graph.listitem',
-                        value: {
-                            subject: member.did,
-                            list: currentListUri,
-                            createdAt: new Date().toISOString(),
-                        }
-                    }]
-                }
-            });
-
-            if (writes.length) {
-                await _agent.xrpc.post('com.atproto.repo.applyWrites', {
-                    repo: _agent.did() as string,
-                    writes: writes,
-                });
-            }
-
-            const spRecord = {
-                name: name,
-                description: description || undefined,
-                list: currentListUri,
-                feeds: feeds.length ? feeds.map(f => ({uri: f.uri})) : undefined,
-                createdAt: new Date().toISOString(),
-            };
-
-            if (uri) {
-                const rkey = uri.split('/').slice(-1)[0];
-                await _agent.xrpc.post('com.atproto.repo.putRecord', {
-                    repo: _agent.did(),
-                    rkey: rkey,
-                    collection: 'app.bsky.graph.starterpack',
-                    record: { $type: 'app.bsky.graph.starterpack', ...spRecord },
-                });
-            } else {
-                await _agent.xrpc.post('com.atproto.repo.createRecord', {
-                    repo: _agent.did(),
-                    collection: 'app.bsky.graph.starterpack',
-                    record: { $type: 'app.bsky.graph.starterpack', ...spRecord },
-                });
-            }
+            await applyWrites(_agent, writes);
 
             isDisabled = false;
             onclose();

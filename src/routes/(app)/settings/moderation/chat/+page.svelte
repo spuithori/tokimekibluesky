@@ -7,10 +7,13 @@
   import LabelSelector from "$lib/components/labeler/LabelSelector.svelte";
   import {toast} from "svelte-sonner";
   import SettingsHeader from "$lib/components/settings/SettingsHeader.svelte";
+  import {getOwnRecord} from "$lib/listRecords";
+
+  const CHAT_DECLARATION = 'chat.bsky.actor.declaration';
 
   let _agent = $agent;
   let ready = $state(false);
-  let allowInComing = $state();
+  let allowInComing = $state<string>();
 
 
   let chatAllowSelections = [
@@ -40,24 +43,30 @@
       allowInComing = res.associated?.chat?.allowIncoming || 'following';
   }
 
-  async function changeSettings(allowInComing) {
-      if (!ready) {
-          return false;
-      }
+  async function changeSettings(value: string | undefined) {
+      const agent = _agent;
+      const previous = allowInComing;
+      allowInComing = value;
 
       try {
-          const res = await _agent.xrpc.post('com.atproto.repo.putRecord', {
-              collection: 'chat.bsky.actor.declaration',
+          const record = await getOwnRecord(agent, CHAT_DECLARATION, 'self');
+          await agent.xrpc.post('com.atproto.repo.putRecord', {
+              collection: CHAT_DECLARATION,
               rkey: 'self',
-              repo: _agent.did(),
+              repo: agent.did(),
               record: {
-                  $type: 'chat.bsky.actor.declaration',
-                  allowIncoming: allowInComing
+                  ...record,
+                  $type: CHAT_DECLARATION,
+                  allowIncoming: value,
               }
           })
       } catch (e) {
           console.error(e);
           toast.error('Error!');
+
+          if (_agent === agent && allowInComing === value) {
+              allowInComing = previous;
+          }
       }
   }
 
@@ -65,9 +74,6 @@
       await loadSettings();
       ready = true;
   })
-  $effect(() => {
-    changeSettings(allowInComing);
-  });
 </script>
 
 <div>
@@ -91,7 +97,7 @@
         {/if}
 
         {#if (ready)}
-          <LabelSelector name="gore" bind:value={allowInComing} contentLabelsSelections={chatAllowSelections}></LabelSelector>
+          <LabelSelector name="gore" bind:value={() => allowInComing, changeSettings} contentLabelsSelections={chatAllowSelections}></LabelSelector>
         {:else}
           <div class="thread-loading">
             <LoadingSpinner></LoadingSpinner>

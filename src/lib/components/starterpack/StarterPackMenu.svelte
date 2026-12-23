@@ -4,8 +4,10 @@
     import {_} from "tokimeki-i18n";
     import Menu from "$lib/components/ui/Menu.svelte";
     import Flag from '@lucide/svelte/icons/flag';
+    import {toast} from "svelte-sonner";
+    import {LIST_COLLECTION, LIST_ITEM_COLLECTION, STARTER_PACK_COLLECTION, applyWrites, deleteWrite, fetchListItemUris} from "$lib/listRecords";
 
-  let { _agent = $agent, uri, cid = '', listUri = '', existingMembers = [], onclose = () => {}, isOwner = true } = $props();
+  let { _agent = $agent, uri, cid = '', listUri = '', onclose = () => {}, isOwner = true } = $props();
 
     let isMenuOpen = $state(false);
 
@@ -19,38 +21,18 @@
         }
 
         try {
-            let writes = [{
-                $type: 'com.atproto.repo.applyWrites#delete',
-                collection: 'app.bsky.graph.starterpack',
-                rkey: uri.split('/').slice(-1)[0],
-            }];
+            const itemUris = listUri ? await fetchListItemUris(_agent, listUri) : [];
 
-            if (listUri) {
-                writes = [...writes, {
-                    $type: 'com.atproto.repo.applyWrites#delete',
-                    collection: 'app.bsky.graph.list',
-                    rkey: listUri.split('/').slice(-1)[0],
-                }];
-            }
-
-            if (existingMembers.length) {
-                existingMembers.forEach(member => {
-                    writes = [...writes, {
-                        $type: 'com.atproto.repo.applyWrites#delete',
-                        collection: 'app.bsky.graph.listitem',
-                        rkey: member.uri.split('/').slice(-1)[0],
-                    }]
-                })
-            }
-
-            const res = await _agent.xrpc.post('com.atproto.repo.applyWrites', {
-                repo: _agent.did() as string,
-                writes: writes,
-            });
+            await applyWrites(_agent, [
+                ...itemUris.map(itemUri => deleteWrite(LIST_ITEM_COLLECTION, itemUri)),
+                ...(listUri ? [deleteWrite(LIST_COLLECTION, listUri)] : []),
+                deleteWrite(STARTER_PACK_COLLECTION, uri),
+            ]);
 
             onclose();
         } catch (e) {
-            console.error(e)
+            console.error(e);
+            toast.error(e instanceof Error ? e.message : String(e));
         }
     }
 </script>

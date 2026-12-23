@@ -36,7 +36,6 @@
           columnState.replaceFeed(column.id, f => [...f, ...posts]);
 
           column.data.cursor = column.data.cursor + 1;
-          initialLoadFinished = true;
           loaded();
       } else {
           complete();
