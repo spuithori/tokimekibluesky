@@ -56,14 +56,12 @@
   }
   if (column.data?.scrollState) onScrollStateClear?.();
 
-  const FRUITLESS_LOAD_LIMIT = 25;
-  const EMPTY_PAGE_COST = 5;
+  const EMPTY_PAGE_LIMIT = 5;
 
   let isLoading = $state(false);
   let isComplete = $state(false);
   let retryCount = $state(0);
-  let isRetryLimit = $derived(retryCount >= FRUITLESS_LOAD_LIMIT);
-  let filledHeight = 0;
+  let isRetryLimit = $derived(retryCount >= EMPTY_PAGE_LIMIT);
   let lastUnique = $state(unique);
 
   let isSingleColumnMode = $derived($settings.design?.layout !== 'decks');
@@ -135,24 +133,8 @@
 
   let itemsBeforeLoad = 0;
 
-  function forgiveProgress() {
-    if (displayFeed.length < itemsBeforeLoad) {
-      filledHeight = 0;
-    }
-    const height = virtualList?.getTreeDiagnostics().total ?? 0;
-    if (height > filledHeight) {
-      retryCount = 0;
-      filledHeight = height;
-    }
-  }
-
   async function triggerLoad() {
-    if (isLoading || isComplete || loadError) {
-      return;
-    }
-
-    forgiveProgress();
-    if (isRetryLimit) {
+    if (isLoading || isComplete || isRetryLimit || loadError) {
       return;
     }
 
@@ -174,10 +156,10 @@
 
   function loaded() {
     if (displayFeed.length > itemsBeforeLoad) {
-      retryCount += 1;
+      retryCount = 0;
       return;
     }
-    retryCount += EMPTY_PAGE_COST;
+    retryCount += 1;
     scheduleLoadCheck();
   }
 

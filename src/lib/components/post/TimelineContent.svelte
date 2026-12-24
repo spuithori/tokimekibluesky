@@ -63,6 +63,7 @@
 
     interface Props {
         post: any;
+        moderation?: ReturnType<typeof contentLabelling>;
         reason?: any;
         _agent: any;
         isMedia?: boolean;
@@ -82,6 +83,7 @@
 
     let {
         post,
+        moderation,
         reason,
         _agent,
         isMedia = false,
@@ -225,7 +227,7 @@
         return formatter.format(hours > 0 ? { hours, minutes } : { minutes });
     })();
 
-    const moderateData = contentLabelling(
+    const moderateData = moderation ?? contentLabelling(
         post,
         _agent.did(),
         $settings,
@@ -234,7 +236,9 @@
     const contentContext = isSingle ? "contentView" : "contentList";
 
     let isWarn: "content" | "media" | null = detectWarn(moderateData) || null;
-    isHide = detectHide(moderateData, contentContext, isHide, post);
+    if (!moderation) {
+        isHide = detectHide(moderateData, contentContext, isHide, post);
+    }
     const informLabels = isWarn === "content" && warnBehavior === "inform" ? warnLabels : [];
     const devLangs = $derived(
         $settings?.general?.devMode && Array.isArray(post.record?.langs) ? post.record.langs : [],

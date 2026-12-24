@@ -46,6 +46,8 @@
   import {mergeSourceColor} from "$lib/merge/mergePalette";
   import {refreshSignal} from "$lib/refreshSignal.svelte";
   import {feedSeenAttachment} from "$lib/feedInteractions";
+  import {contentLabelling, detectHide} from "$lib/timelineFilter";
+  import {appState} from "$lib/classes/appState.svelte";
   import FeedInteractionMenu from "$lib/components/post/FeedInteractionMenu.svelte";
 
     let {
@@ -190,6 +192,31 @@
         if (!isLangMatched) {
             isHide = true;
         }
+    }
+
+    const isContentRendered = column?.style !== 'media' && column?.style !== 'video';
+    const moderation = isContentRendered && !isHide ? moderate(data.post) : undefined;
+    if (moderation) {
+        isHide = isFiltered(moderation, data.post);
+    }
+
+    const isReplyRendered = isContentRendered && !isHide && data.reply && !isSingle
+        && !data.reply.parent.notFound && !data.reply.parent.blocked && (isThread || !simpleReply);
+    const replyRootModeration = isReplyRendered && hasSeparateRoot() ? moderate(data.reply.root) : undefined;
+    const replyParentModeration = isReplyRendered ? moderate(data.reply.parent) : undefined;
+    isReplyHide = !!replyRootModeration && isFiltered(replyRootModeration, data.reply.root)
+        || !!replyParentModeration && isFiltered(replyParentModeration, data.reply.parent);
+
+    function moderate(post: any) {
+        return contentLabelling(post, _agent.did(), $settings, appState.labelDefs.current);
+    }
+
+    function isFiltered(moderation: ReturnType<typeof contentLabelling>, post: any): boolean {
+        return detectHide(moderation, isSingle ? 'contentView' : 'contentList', false, post);
+    }
+
+    function hasSeparateRoot(): boolean {
+        return isReplyExpanded && data.reply.parent.uri !== data.reply.root.uri && !data.reply.root.notFound && !data.reply.root.blocked;
     }
 
     async function translation() {
@@ -607,11 +634,13 @@
             <span class="timeline-repost-message__text">{$_('reply_to', {name: data.reply.parent.author.displayName || data.reply.parent.author.handle})}</span>
           </button>
         </p>
-      {:else if data.reply && !isSingle && !isReplyHide}
-        {#if isReplyExpanded && data.reply.parent.uri !== data.reply.root.uri && !data?.reply?.root?.notFound && !data?.reply?.root?.blocked}
-          <div class="timeline__column timeline__column--reply" class:timeline__item--hide={isReplyHide}>
-            <TimelineContent post={data.reply.root} {_agent} {isMedia} {isSingle} {isTranslated} bind:isHide={isReplyHide} {pulseTranslate}></TimelineContent>
-          </div>
+      {:else if data.reply && !isSingle}
+        {#if hasSeparateRoot()}
+          {#if !isReplyHide}
+            <div class="timeline__column timeline__column--reply">
+              <TimelineContent post={data.reply.root} moderation={replyRootModeration} {_agent} {isMedia} {isSingle} {isTranslated} bind:isHide={isReplyHide} {pulseTranslate}></TimelineContent>
+            </div>
+          {/if}
 
           {#if data.reply.parent?.record?.reply?.parent?.uri !== data.reply.root.uri}
             <p class="timeline-read-thread-link">
@@ -625,17 +654,19 @@
           {/if}
         {/if}
 
-        <div class="timeline__column timeline__column--reply" class:timeline__item--hide={isReplyHide}>
-          {#if !isReplyExpanded && data.reply.parent.uri !== data.reply.root.uri}
-            <span class="timeline-reply-bar"></span>
-          {/if}
+        {#if !isReplyHide}
+          <div class="timeline__column timeline__column--reply">
+            {#if !isReplyExpanded && data.reply.parent.uri !== data.reply.root.uri}
+              <span class="timeline-reply-bar"></span>
+            {/if}
 
-          <TimelineContent post={data.reply.parent} {_agent} {isMedia} {isSingle} {isTranslated} bind:isHide={isReplyHide} {pulseTranslate}></TimelineContent>
-        </div>
+            <TimelineContent post={data.reply.parent} moderation={replyParentModeration} {_agent} {isMedia} {isSingle} {isTranslated} bind:isHide={isReplyHide} {pulseTranslate}></TimelineContent>
+          </div>
+        {/if}
       {/if}
 
       <div class="timeline__column">
-        <TimelineContent post={data.post} reason={data?.reason} {_agent} {isMedia} {isSingle} {isTranslated} bind:isHide {pulseTranslate} {threadContext} {postNumber} {badge}>
+        <TimelineContent post={data.post} {moderation} reason={data?.reason} {_agent} {isMedia} {isSingle} {isTranslated} bind:isHide {pulseTranslate} {threadContext} {postNumber} {badge}>
           {@render children?.()}
         </TimelineContent>
       </div>
