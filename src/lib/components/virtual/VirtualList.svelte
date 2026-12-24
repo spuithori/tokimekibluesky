@@ -73,6 +73,7 @@
 
   let rangeStart = $state(0);
   let rangeEnd = $state(0);
+  let rendered = $state.raw<{ items: any[]; keys: string[] }>({ items: [], keys: [] });
   let hasRestored = $state(false);
   let restoreDeferred = $state(false);
 
@@ -679,6 +680,7 @@
     const previous = currentKeys;
     const change = diffKeys(previous, next);
     currentKeys = next;
+    rendered = { items, keys: next };
     if (change.type === 'same') return;
     if (next.length === 0) {
       resetItems();
@@ -984,9 +986,9 @@
 {#if scrollContainer}
   <div class="virtual-list vl-canvas" class:virtual-list--restoring={restorePending} {@attach attachCanvas}>
     <div class="vl-flow">
-      {#each indices as index (keys[index])}
-        <div class="virtual-item" data-virtual-key={keys[index]} {@attach observeRow}>
-          {@render children(items[index], index)}
+      {#each indices as index (rendered.keys[index])}
+        <div class="virtual-item" data-virtual-key={rendered.keys[index]} {@attach observeRow}>
+          {@render children(rendered.items[index], index)}
         </div>
       {/each}
     </div>
