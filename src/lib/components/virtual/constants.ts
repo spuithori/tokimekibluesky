@@ -1,9 +1,11 @@
-export const PREPEND_SEARCH_LIMIT = 500;
 export const FALLBACK_RENDER_COUNT = 20;
-export const SCROLLTO_EXTRA_BUFFER = 3;
-export const HEIGHT_CHANGE_THRESHOLD = 2;
 export const DEFAULT_ITEM_HEIGHT = 100;
 export const DEFAULT_BUFFER_PX = 150;
+export const MIN_ESTIMATED_HEIGHT = 16;
+export const MAX_ROWS_PER_PASS = 60;
+export const MAX_COVER_PASSES = 12;
 export const SETTLE_IDLE_MS = 200;
-export const CV_CORE_MARGIN = 2;
+export const TOP_LANDING_PX = 5;
+export const TOUCH_IDLE_MS = 300;
 export const RESIZE_RECENT_SCROLL_MS = 1500;
+export const REESTIMATE_RATIO = 0.2;

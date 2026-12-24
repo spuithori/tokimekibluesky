@@ -19,11 +19,6 @@ class NaiveOracle {
   get(index: number) { return index >= 0 && index < this.heights.length ? this.heights[index] : 0; }
   isMeasured(index: number) { return index >= 0 && index < this.measured.length ? this.measured[index] : false; }
 
-  set(index: number, height: number) {
-    if (index < 0 || index >= this.heights.length) return;
-    this.heights[index] = height;
-  }
-
   setMeasured(index: number, height: number) {
     if (index < 0 || index >= this.heights.length) return;
     this.heights[index] = height;
@@ -63,31 +58,6 @@ class NaiveOracle {
     this.measured = [...new Array(count).fill(false), ...this.measured];
   }
 
-  prependAndTruncate(count: number, targetLen: number, getHeight: (i: number) => number, avg: number) {
-    if (count === 0 && targetLen >= this.heights.length) return;
-    if (targetLen >= this.heights.length + count) {
-      this.prependWithCallback(count, getHeight);
-      return;
-    }
-    const prependEnd = Math.min(count, targetLen);
-    const newH = Array.from({ length: prependEnd }, (_, i) => getHeight(i));
-    const newM = new Array(prependEnd).fill(false);
-    const copyLen = Math.max(0, targetLen - count);
-    for (let i = 0; i < copyLen; i++) {
-      newH[count + i] = this.heights[i];
-      newM[count + i] = this.measured[i];
-    }
-    newH.length = targetLen;
-    newM.length = targetLen;
-    for (let i = 0; i < targetLen; i++) {
-      if (newH[i] === undefined) newH[i] = 0;
-      if (newM[i] === undefined) newM[i] = false;
-    }
-    this.heights = newH;
-    this.measured = newM;
-    this.rebuildWithAverage(avg);
-  }
-
   extendWithCallback(count: number, getHeight: (i: number) => number) {
     for (let i = 0; i < count; i++) {
       this.heights.push(getHeight(i));
@@ -99,13 +69,6 @@ class NaiveOracle {
     for (let i = 0; i < this.heights.length; i++) {
       if (!this.measured[i]) this.heights[i] = avg;
     }
-  }
-
-  truncate(newSize: number, avg: number) {
-    if (newSize >= this.heights.length) return;
-    this.heights = this.heights.slice(0, newSize);
-    this.measured = this.measured.slice(0, newSize);
-    this.rebuildWithAverage(avg);
   }
 
   clear() {
@@ -163,25 +126,9 @@ describe('FenwickTree', () => {
     expectEquivalent(tree, oracle);
   });
 
-  it('set (unmeasured) keeps measured flags untouched', () => {
-    const tree = new FenwickTree();
-    const oracle = new NaiveOracle();
-    tree.buildWithCallback(20, () => 100);
-    oracle.buildWithCallback(20, () => 100);
-    tree.setMeasured(5, 150);
-    oracle.setMeasured(5, 150);
-    tree.set(6, 200);
-    oracle.set(6, 200);
-    tree.set(5, 160);
-    oracle.set(5, 160);
-    expectEquivalent(tree, oracle);
-  });
-
-  it('out-of-range set/setMeasured are no-ops', () => {
+  it('out-of-range setMeasured is a no-op', () => {
     const tree = new FenwickTree();
     tree.buildWithCallback(10, () => 100);
-    tree.set(-1, 50);
-    tree.set(10, 50);
     tree.setMeasured(-1, 50);
     tree.setMeasured(10, 50);
     expect(tree.total).toBe(1000);
@@ -197,6 +144,23 @@ describe('FenwickTree', () => {
     expect(tree.findIndex(200)).toBe(2);
     expect(tree.findIndex(300)).toBe(2);
     expect(tree.findIndex(9999)).toBe(2);
+  });
+
+  it('reaches at least the asked distance and always advances', () => {
+    const heights = [100, 0, 0, 40, 300, 0, 20, 80];
+    const tree = new FenwickTree();
+    tree.buildFrom(heights);
+    const sum = (from: number, to: number) => heights.slice(from, to).reduce((a, b) => a + b, 0);
+    for (let index = 0; index <= heights.length; index++) {
+      for (const distance of [1, 39, 40, 41, 150, 1000]) {
+        const up = tree.reachUp(index, distance);
+        const down = tree.reachDown(index, distance);
+        if (index > 0) expect(up).toBeLessThan(index);
+        if (index < heights.length) expect(down).toBeGreaterThan(index);
+        if (up > 0) expect(sum(up, index)).toBeGreaterThanOrEqual(distance);
+        if (down < heights.length) expect(sum(index, down)).toBeGreaterThanOrEqual(distance);
+      }
+    }
   });
 
   it('prependWithCallback shifts measured flags', () => {
@@ -215,33 +179,6 @@ describe('FenwickTree', () => {
     expect(tree.get(5)).toBe(111);
   });
 
-  it('prependAndTruncate: pure prepend when target allows full length', () => {
-    const tree = new FenwickTree();
-    const oracle = new NaiveOracle();
-    tree.buildWithCallback(20, () => 100);
-    oracle.buildWithCallback(20, () => 100);
-    tree.prependAndTruncate(5, 25, () => 80, 100);
-    oracle.prependAndTruncate(5, 25, () => 80, 100);
-    expectEquivalent(tree, oracle);
-  });
-
-  it('prependAndTruncate: truncating tail preserves head measurements', () => {
-    const tree = new FenwickTree();
-    const oracle = new NaiveOracle();
-    tree.buildWithCallback(20, () => 100);
-    oracle.buildWithCallback(20, () => 100);
-    tree.setMeasured(2, 130);
-    oracle.setMeasured(2, 130);
-    tree.setMeasured(18, 170);
-    oracle.setMeasured(18, 170);
-    tree.prependAndTruncate(5, 20, () => 80, 100);
-    oracle.prependAndTruncate(5, 20, () => 80, 100);
-    expectEquivalent(tree, oracle);
-    expect(tree.isMeasured(7)).toBe(true);
-    expect(tree.get(7)).toBe(130);
-    expect(tree.isMeasured(18 + 5 < 20 ? 23 : 0)).toBe(false);
-  });
-
   it('extendWithCallback appends unmeasured items', () => {
     const tree = new FenwickTree();
     const oracle = new NaiveOracle();
@@ -252,22 +189,6 @@ describe('FenwickTree', () => {
     tree.extendWithCallback(15, (i) => 60 + i);
     oracle.extendWithCallback(15, (i) => 60 + i);
     expectEquivalent(tree, oracle);
-  });
-
-  it('truncate removes tail measurements and rebuilds estimates', () => {
-    const tree = new FenwickTree();
-    const oracle = new NaiveOracle();
-    tree.buildWithCallback(30, () => 100);
-    oracle.buildWithCallback(30, () => 100);
-    tree.setMeasured(5, 150);
-    oracle.setMeasured(5, 150);
-    tree.setMeasured(25, 200);
-    oracle.setMeasured(25, 200);
-    tree.truncate(10, 120);
-    oracle.truncate(10, 120);
-    expectEquivalent(tree, oracle);
-    expect(tree.length).toBe(10);
-    expect(tree.measuredCount).toBe(1);
   });
 
   it('rebuildWithAverage only rewrites unmeasured slots', () => {
@@ -334,11 +255,6 @@ describe('FenwickTree', () => {
           const hVal = 30 + Math.floor(rng() * 300);
           tree.setMeasured(idx, hVal);
           oracle.setMeasured(idx, hVal);
-        } else if (op < 0.5 && len > 0) {
-          const idx = Math.floor(rng() * len);
-          const hVal = 30 + Math.floor(rng() * 300);
-          tree.set(idx, hVal);
-          oracle.set(idx, hVal);
         } else if (op < 0.65) {
           const count = 1 + Math.floor(rng() * 10);
           const hs = Array.from({ length: count }, () => 50 + Math.floor(rng() * 100));
@@ -349,18 +265,10 @@ describe('FenwickTree', () => {
           const hs = Array.from({ length: count }, () => 50 + Math.floor(rng() * 100));
           tree.prependWithCallback(count, (i) => hs[i]);
           oracle.prependWithCallback(count, (i) => hs[i]);
-        } else if (op < 0.9 && len > 5) {
-          const newSize = 1 + Math.floor(rng() * (len - 1));
+        } else {
           const avg = 60 + Math.floor(rng() * 80);
-          tree.truncate(newSize, avg);
-          oracle.truncate(newSize, avg);
-        } else if (len > 5) {
-          const count = 1 + Math.floor(rng() * 5);
-          const target = Math.max(1, len + count - Math.floor(rng() * 5));
-          const hs = Array.from({ length: count }, () => 50 + Math.floor(rng() * 100));
-          const avg = 60 + Math.floor(rng() * 80);
-          tree.prependAndTruncate(count, target, (i) => hs[i], avg);
-          oracle.prependAndTruncate(count, target, (i) => hs[i], avg);
+          tree.rebuildWithAverage(avg);
+          oracle.rebuildWithAverage(avg);
         }
         expectEquivalent(tree, oracle);
       }

@@ -11,7 +11,6 @@ export class FenwickTree {
   get total() { return this._total; }
   get measuredCount() { return this._mc; }
   get measuredAverage() { return this._mc > 0 ? this._tm / this._mc : 0; }
-  get capacityBytes() { return this._h.byteLength + this._bit.byteLength + this._m.byteLength; }
 
   get(index: number): number { return index >= 0 && index < this._h.length ? this._h[index] : 0; }
   isMeasured(index: number): boolean { return index >= 0 && index < this._m.length ? this._m[index] !== 0 : false; }
@@ -31,16 +30,6 @@ export class FenwickTree {
     }
     this._bit = bit;
     this._logN = Math.floor(Math.log2(n || 1));
-  }
-
-  set(index: number, height: number): void {
-    if (index < 0 || index >= this._h.length) return;
-    const delta = height - this._h[index];
-    if (delta === 0) return;
-    this._h[index] = height;
-    this._total += delta;
-    if (this._m[index]) this._tm += delta;
-    this._update(index + 1, delta);
   }
 
   setMeasured(index: number, height: number): void {
@@ -87,6 +76,14 @@ export class FenwickTree {
       }
     }
     return Math.min(pos, n - 1);
+  }
+
+  reachUp(index: number, distance: number): number {
+    return Math.min(index, this.findIndex(this.prefixSum(index) - distance));
+  }
+
+  reachDown(index: number, distance: number): number {
+    return Math.min(this._h.length, Math.max(index, this.findIndex(this.prefixSum(index) + distance)) + 1);
   }
 
   buildFrom(heights: number[]): void {
@@ -139,33 +136,6 @@ export class FenwickTree {
     this._buildBit();
   }
 
-  prependAndTruncate(count: number, targetLen: number, getHeight: (i: number) => number, avg: number): void {
-    if (count === 0 && targetLen >= this._h.length) return;
-    const oldLen = this._h.length;
-    if (targetLen >= oldLen + count) {
-      this.prependWithCallback(count, getHeight);
-      return;
-    }
-    const newH = new Float64Array(targetLen);
-    const newM = new Uint8Array(targetLen);
-    const prependEnd = Math.min(count, targetLen);
-    for (let i = 0; i < prependEnd; i++) {
-      newH[i] = getHeight(i);
-    }
-    const copyLen = Math.max(0, targetLen - count);
-    if (copyLen > 0) {
-      newH.set(this._h.subarray(0, copyLen), count);
-      newM.set(this._m.subarray(0, copyLen), count);
-    }
-    this._h = newH;
-    this._m = newM;
-    this.rebuildWithAverage(avg);
-  }
-
-  extend(newHeights: number[]): void {
-    this.extendWithCallback(newHeights.length, (i) => newHeights[i]);
-  }
-
   extendWithCallback(count: number, getHeight: (i: number) => number): void {
     if (count === 0) return;
     const oldLen = this._h.length;
@@ -196,16 +166,6 @@ export class FenwickTree {
     this._mc = mc;
     this._tm = tm;
     this._buildBit();
-  }
-
-  truncate(newSize: number, avg: number): void {
-    if (newSize >= this._h.length) return;
-    for (let i = newSize; i < this._h.length; i++) {
-      if (this._m[i]) { this._mc--; this._tm -= this._h[i]; }
-    }
-    this._h = this._h.slice(0, newSize);
-    this._m = this._m.slice(0, newSize);
-    this.rebuildWithAverage(avg);
   }
 
   clear(): void {
