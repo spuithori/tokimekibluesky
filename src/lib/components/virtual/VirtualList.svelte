@@ -14,6 +14,7 @@
     MIN_ESTIMATED_HEIGHT,
     REESTIMATE_RATIO,
     RESIZE_RECENT_SCROLL_MS,
+    SCALE_TOLERANCE,
     SETTLE_IDLE_MS,
     TOP_LANDING_PX,
     TOUCH_IDLE_MS,
@@ -90,6 +91,7 @@
   let listOffset = 0;
 
   let rowsStale = true;
+  let isReadWhileScaled = false;
   let frameQueued = false;
   let expansionDeferred = false;
   let isSettling = false;
@@ -178,13 +180,20 @@
     return flowEl.children[index - rangeStart] as HTMLElement | undefined;
   }
 
-  function readFlexBottom(row: HTMLElement): number | undefined {
+  function readScale(): number {
+    if (!canvasEl || canvasHeight < 1) return 1;
+    const scale = canvasEl.getBoundingClientRect().height / canvasHeight;
+    return scale > 0 && Math.abs(scale - 1) > SCALE_TOLERANCE ? scale : 1;
+  }
+
+  function readFlexBottom(row: HTMLElement, originY: number, scale: number): number | undefined {
     let bottom: number | undefined;
     for (const child of row.querySelectorAll('[data-vl-flex]')) {
       const rect = child.getBoundingClientRect();
+      const height = rect.height / scale;
       const previous = knownHeights.get(child);
-      knownHeights.set(child, rect.height);
-      if (previous !== undefined && previous !== rect.height) bottom = rect.bottom - (rect.height - previous);
+      knownHeights.set(child, height);
+      if (previous !== undefined && previous !== height) bottom = (rect.bottom - originY) / scale - (height - previous);
     }
     return bottom;
   }
@@ -196,28 +205,30 @@
 
     const base = flowEl.getBoundingClientRect();
     if (base.width === 0) return resized;
-    if (Math.abs(base.width - canvasWidth) > 1) {
+    const scale = readScale();
+    const width = base.width / scale;
+    if (Math.abs(width - canvasWidth) > 1) {
       if (canvasWidth > 0) tree.clearMeasured();
-      canvasWidth = base.width;
+      canvasWidth = width;
     }
 
     rows.begin(rangeStart);
     let index = rangeStart;
     for (let el = flowEl.firstElementChild as HTMLElement | null; el; el = el.nextElementSibling as HTMLElement | null) {
       const rect = el.getBoundingClientRect();
+      const height = rect.height / scale;
       const previous = knownHeights.get(el);
-      if (previous !== rect.height) {
-        knownHeights.set(el, rect.height);
-        const flexBottom = readFlexBottom(el);
-        if (previous !== undefined) {
-          resized.push({ index, delta: rect.height - previous, flexBottom: flexBottom === undefined ? undefined : flexBottom - base.top });
-        }
+      if (previous !== height) {
+        knownHeights.set(el, height);
+        const flexBottom = readFlexBottom(el, base.top, scale);
+        if (previous !== undefined) resized.push({ index, delta: height - previous, flexBottom });
       }
-      tree.setMeasured(index, rect.height);
-      rows.push(rect.top - base.top, rect.bottom - base.top);
+      tree.setMeasured(index, height);
+      rows.push((rect.top - base.top) / scale, (rect.bottom - base.top) / scale);
       index++;
     }
     rowsStale = false;
+    isReadWhileScaled = scale !== 1;
     return resized;
   }
 
@@ -489,9 +500,10 @@
     const isIdle = isSettling;
     isSettling = false;
     if (isIdle && scrollTop - listOffset < viewportHeight * 2) refineEstimates();
+    if (isIdle && isReadWhileScaled) rowsStale = true;
     updateFrame(isIdle);
     notify();
-    if (!isIdle) scheduleSettle();
+    if (!isIdle || isReadWhileScaled) scheduleSettle();
     else if (tree.measuredCount > 0) onMeasuredAverage?.(tree.measuredAverage, tree.measuredCount);
   }
 

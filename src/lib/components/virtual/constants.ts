@@ -9,3 +9,4 @@ export const TOP_LANDING_PX = 5;
 export const TOUCH_IDLE_MS = 300;
 export const RESIZE_RECENT_SCROLL_MS = 1500;
 export const REESTIMATE_RATIO = 0.2;
+export const SCALE_TOLERANCE = 0.001;

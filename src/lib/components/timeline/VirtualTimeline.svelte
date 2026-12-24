@@ -56,10 +56,14 @@
   }
   if (column.data?.scrollState) onScrollStateClear?.();
 
+  const FRUITLESS_LOAD_LIMIT = 25;
+  const EMPTY_PAGE_COST = 5;
+
   let isLoading = $state(false);
   let isComplete = $state(false);
   let retryCount = $state(0);
-  let isRetryLimit = $derived(retryCount >= 5);
+  let isRetryLimit = $derived(retryCount >= FRUITLESS_LOAD_LIMIT);
+  let filledHeight = 0;
   let lastUnique = $state(unique);
 
   let isSingleColumnMode = $derived($settings.design?.layout !== 'decks');
@@ -129,12 +133,31 @@
 
   let pendingForce = false;
 
+  let itemsBeforeLoad = 0;
+
+  function forgiveProgress() {
+    if (displayFeed.length < itemsBeforeLoad) {
+      filledHeight = 0;
+    }
+    const height = virtualList?.getTreeDiagnostics().total ?? 0;
+    if (height > filledHeight) {
+      retryCount = 0;
+      filledHeight = height;
+    }
+  }
+
   async function triggerLoad() {
-    if (isLoading || isComplete || isRetryLimit || loadError) {
+    if (isLoading || isComplete || loadError) {
+      return;
+    }
+
+    forgiveProgress();
+    if (isRetryLimit) {
       return;
     }
 
     isLoading = true;
+    itemsBeforeLoad = displayFeed.length;
 
     try {
       await handleLoadMore(loaded, complete);
@@ -150,7 +173,12 @@
   }
 
   function loaded() {
-    retryCount = retryCount + 1;
+    if (displayFeed.length > itemsBeforeLoad) {
+      retryCount += 1;
+      return;
+    }
+    retryCount += EMPTY_PAGE_COST;
+    scheduleLoadCheck();
   }
 
   function complete() {
@@ -159,7 +187,7 @@
 
   function handleResetLimit() {
     retryCount = 0;
-    isLoading = false;
+    triggerLoad();
   }
 
   function handleRetry() {
@@ -184,17 +212,8 @@
   }
 
   function checkLoadMore() {
-    if (!virtualList) return;
-    const info = virtualList.getScrollInfo();
-
-    if (info.distanceFromBottom >= 500) {
-      if (isRetryLimit) {
-        retryCount = 0;
-      }
-      return;
-    }
-    if (isLoading || isComplete || isRetryLimit) return;
-    triggerLoad();
+    if (!virtualList || isLoading || isComplete) return;
+    if (virtualList.getScrollInfo().distanceFromBottom < 500) triggerLoad();
   }
 
   $effect(() => {
