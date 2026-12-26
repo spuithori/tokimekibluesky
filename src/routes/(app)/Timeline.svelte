@@ -326,7 +326,11 @@
         if (isHomePlusPending(column)) {
             await prepareHomePlusColumn(agent, column, () => columnState.columns);
         }
-        const request = () => agent.getTimeline({limit: 20, cursor: column.data.cursor, algorithm: column.algorithm, lang: $settings?.general?.userLanguage}, signal);
+        let requestedCursor;
+        const request = () => {
+            requestedCursor = column.data.cursor;
+            return agent.getTimeline({limit: 20, cursor: requestedCursor, algorithm: column.algorithm, lang: $settings?.general?.userLanguage}, signal);
+        };
         const res = await request().catch(async (e) => {
             if (signal.aborted || !(await restoreHomePlusColumn(agent, column, e))) {
                 throw e;
@@ -334,7 +338,7 @@
             return await request();
         });
 
-        if (unique !== epoch) {
+        if (unique !== epoch || column.data.cursor !== requestedCursor) {
             return;
         }
 
@@ -420,7 +424,6 @@
           }
       } catch (e: any) {
           if (e?.name === 'AbortError' || controller?.signal.aborted) {
-              complete();
               return;
           }
 
@@ -515,7 +518,7 @@
       ></FeedLoadError>
     {:else}
       {#key unique}
-        <Infinite oninfinite={handleLoadMore}></Infinite>
+        <Infinite oninfinite={handleLoadMore} cursor={column.data?.cursor}></Infinite>
       {/key}
     {/if}
 

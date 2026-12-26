@@ -4,12 +4,13 @@
   import Annoyed from '@lucide/svelte/icons/annoyed';
   import LoadingSpinner from "$lib/components/ui/LoadingSpinner.svelte";
 
-  let { oninfinite, children = undefined } = $props();
+  let { oninfinite, children = undefined, cursor = undefined } = $props();
   let el = $state<HTMLElement | undefined>();
   let isIntersecting = $state(false);
   let retryCount = $state(0);
   let intervalId: ReturnType<typeof setTimeout>;
-  let isComplete = $state(false);
+  let completedCursor = $state.raw<{ value: unknown } | null>(null);
+  const isComplete = $derived(completedCursor !== null && completedCursor.value === cursor);
   let isLoading = $state(false);
   let isRetryLimit = $derived(retryCount >= 5);
   let isDestroyed = false;
@@ -80,7 +81,7 @@
 
   function complete() {
     clearTimeout(intervalId);
-    isComplete = true;
+    completedCursor = { value: cursor };
     isLoading = false;
   }
 

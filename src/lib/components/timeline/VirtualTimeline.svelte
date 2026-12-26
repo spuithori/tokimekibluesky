@@ -59,7 +59,8 @@
   const EMPTY_PAGE_LIMIT = 5;
 
   let isLoading = $state(false);
-  let isComplete = $state(false);
+  let completedCursor = $state.raw<{ value: unknown } | null>(null);
+  const isComplete = $derived(completedCursor !== null && completedCursor.value === column.data?.cursor);
   let retryCount = $state(0);
   let isRetryLimit = $derived(retryCount >= EMPTY_PAGE_LIMIT);
   let lastUnique = $state(unique);
@@ -90,7 +91,7 @@
 
   $effect(() => {
     if (unique !== lastUnique) {
-      isComplete = false;
+      completedCursor = null;
       retryCount = 0;
       initialScrollState = null;
       lastUnique = unique;
@@ -160,11 +161,10 @@
       return;
     }
     retryCount += 1;
-    scheduleLoadCheck();
   }
 
   function complete() {
-    isComplete = true;
+    completedCursor = { value: column.data?.cursor };
   }
 
   function handleResetLimit() {
@@ -194,9 +194,16 @@
   }
 
   function checkLoadMore() {
-    if (!virtualList || isLoading || isComplete) return;
-    if (virtualList.getScrollInfo().distanceFromBottom < 500) triggerLoad();
+    if (!virtualList || !canLoad) return;
+    const { viewportHeight, distanceFromBottom } = virtualList.getScrollInfo();
+    if (viewportHeight > 0 && distanceFromBottom < 500) triggerLoad();
   }
+
+  const canLoad = $derived(!isLoading && !isComplete && !isRetryLimit && !loadError && !isPaused);
+
+  $effect(() => {
+    if (canLoad) scheduleLoadCheck();
+  });
 
   $effect(() => {
     const feedLength = rawFeed.length;
