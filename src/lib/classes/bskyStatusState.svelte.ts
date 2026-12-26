@@ -1,6 +1,7 @@
 import { setXrpcFailureListener } from '$lib/xrpc-client';
-import type { BskyIncident, BskyStatusResponse } from '$lib/bskyStatus';
+import { extractIncident, type BskyIncident } from '$lib/bskyStatus';
 
+const SUMMARY_URL = 'https://status.bsky.app/summary.json';
 const CHECK_MIN_INTERVAL = 60 * 1000;
 const STALE_INTERVAL = 5 * 60 * 1000;
 
@@ -62,15 +63,11 @@ class BskyStatusState {
         this.#lastCheckedAt = Date.now();
 
         try {
-            const res = await fetch('/api/bsky-status');
+            const res = await fetch(SUMMARY_URL, { signal: AbortSignal.timeout(8000) });
             if (!res.ok) {
                 return;
             }
-            const data: BskyStatusResponse = await res.json();
-            if (!data.ok) {
-                return;
-            }
-            this.incident = data.incident ?? null;
+            this.incident = extractIncident(await res.json());
         } catch {
         } finally {
             this.#checking = false;

@@ -16,6 +16,11 @@ const config = {
     version: {
       pollInterval: 3_600_000,
     },
+    serviceWorker: {
+      options: {
+        updateViaCache: 'all',
+      },
+    },
   },
 
   plugins: {

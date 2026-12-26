@@ -11,6 +11,7 @@ export async function reloadApp(): Promise<void> {
             return;
         }
 
+        await fetch('/service-worker.js', { cache: 'no-cache' });
         await reg.update();
 
         const waiting = reg.waiting;

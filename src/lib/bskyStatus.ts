@@ -4,11 +4,6 @@ export interface BskyIncident {
     url: string | null;
 }
 
-export interface BskyStatusResponse {
-    ok: boolean;
-    incident?: BskyIncident | null;
-}
-
 interface Candidate {
     id: unknown;
     name: unknown;
