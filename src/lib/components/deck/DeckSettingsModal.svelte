@@ -11,6 +11,7 @@
     import { currentTimeline, settings } from "$lib/stores";
     import { languageMap } from "$lib/langs/languageMap";
     import RealtimeFollows from "$lib/components/realtime/RealtimeFollows.svelte";
+    import { supportsRealtimeUpdates } from "$lib/realtimeActors";
     import {backgroundsMap} from "$lib/columnBackgrounds";
     import {getColumnState} from "$lib/classes/columnState.svelte";
     import Search from '@lucide/svelte/icons/search';
@@ -226,7 +227,7 @@
         },
     ];
 
-    if (column.algorithm?.type === 'default' || column.algorithm?.type === 'officialList') {
+    if (supportsRealtimeUpdates(column.algorithm?.type)) {
         autoRefreshSettings.push({
             name: $_('auto_refresh_realtime'),
             value: -1,
