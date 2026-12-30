@@ -29,7 +29,7 @@
   import SideColumns from "$lib/components/side/SideColumns.svelte";
   import SideTopic from "$lib/components/side/SideTopic.svelte";
   import {chatState} from "$lib/classes/chatState.svelte";
-  import {refreshSignal} from "$lib/refreshSignal.svelte";
+  import {refreshAllColumns} from "$lib/components/column/columnRefreshRegistry";
   import SideWorkspace from "$lib/components/side/SideWorkspace.svelte";
   import SideCall from "$lib/components/side/SideCall.svelte";
   import { isMobileViewport } from "$lib/viewportQuery.svelte";
@@ -104,7 +104,7 @@
   }
 
   function handleRefresh() {
-      refreshSignal.bump();
+      refreshAllColumns();
   }
 
   function handleViewColumn(column: Column, index: number) {

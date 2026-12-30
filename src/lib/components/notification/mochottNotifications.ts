@@ -89,8 +89,9 @@ export function projectMochottNotification(raw: MochottNotificationRaw): Notific
 export async function listMochottNotifications(
     _agent: any,
     params: { limit: number; cursor?: string; types: string[] },
+    signal?: AbortSignal,
 ): Promise<MochottListResponse> {
-    return await _agent.xrpc.get('site.mochott.notification.listNotifications', params, { headers: PROXY_HEADERS });
+    return await _agent.xrpc.get('site.mochott.notification.listNotifications', params, { headers: PROXY_HEADERS, signal });
 }
 
 export async function getMochottUnreadCount(_agent: any, types: string[]): Promise<number> {

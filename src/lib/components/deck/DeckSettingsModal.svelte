@@ -24,6 +24,7 @@
     import {removeMergeSource} from "$lib/merge/mergeColumnOps";
     import {MERGE_PALETTE} from "$lib/merge/mergePalette";
     import { overlayFly } from '$lib/theme/motion';
+    import {on} from "svelte/events";
     import Notice from "$lib/components/ui/Notice.svelte";
     import {animateLayout} from "$lib/animations/flip";
     import {
@@ -247,6 +248,28 @@
         } else {
             $settings.design.singleWidth = clampSingleWidth(px);
         }
+    }
+
+    function saveOnRelease(slider: HTMLInputElement) {
+        let isHeld = false;
+        const release = () => {
+            if (isHeld) {
+                isHeld = false;
+                columnState.isResizingWidth = false;
+            }
+        };
+        const unlisten = [
+            on(slider, 'pointerdown', () => {
+                isHeld = true;
+                columnState.isResizingWidth = true;
+            }),
+            on(window, 'pointerup', release),
+            on(window, 'pointercancel', release),
+        ];
+        return () => {
+            unlisten.forEach(off => off());
+            release();
+        };
     }
 
     const autoScrollSpeedSettings = [
@@ -473,6 +496,7 @@
                                     step="10"
                                     value={currentWidthPx}
                                     oninput={(e) => setWidth(+e.currentTarget.value)}
+                                    {@attach saveOnRelease}
                                     aria-label={$_('column_width')}
                                 >
                                 <div class="column-width-control__row">
@@ -563,7 +587,7 @@
 
                         <dd class="settings-group__content">
                             <div class="range">
-                                <input class="range__input" type="range" min="60" max="100" step="1" bind:value={column.settings.opacity}>
+                                <input class="range__input" type="range" min="60" max="100" step="1" bind:value={column.settings.opacity} {@attach saveOnRelease}>
                             </div>
                         </dd>
                     </dl>

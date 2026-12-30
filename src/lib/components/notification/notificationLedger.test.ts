@@ -5,8 +5,11 @@ import {
     deleteNotificationLedger,
     moveNotificationLedger,
     clearAllNotificationLedgers,
-    getSeenEpoch,
-    bumpSeenEpoch,
+    clearSourceUnreadCount,
+    getSourceUnreadCount,
+    hasUnreadChangedSince,
+    nextRequestSeq,
+    setSourceUnreadCount,
 } from './notificationLedger';
 
 let seq = 0;
@@ -78,13 +81,33 @@ describe('notificationLedger', () => {
         expect(ledger.lastChimedAt).toBe(kept);
     });
 
-    it('seen epoch bumps per did and survives unrelated dids', () => {
-        const didA = `did:plc:${uid()}`;
-        const didB = `did:plc:${uid()}`;
-        expect(getSeenEpoch(didA)).toBe(0);
-        bumpSeenEpoch(didA);
-        bumpSeenEpoch(didA);
-        expect(getSeenEpoch(didA)).toBe(2);
-        expect(getSeenEpoch(didB)).toBe(0);
+    it('ignores counts requested before the latest applied one or before a clear', () => {
+        const did = `did:plc:${uid()}`;
+        const early = nextRequestSeq();
+        const late = nextRequestSeq();
+        expect(setSourceUnreadCount(did, 'bluesky', false, 4, late)).toBe(true);
+        expect(setSourceUnreadCount(did, 'bluesky', false, 1, early)).toBe(false);
+        expect(getSourceUnreadCount(did, 'bluesky', false)).toBe(4);
+
+        const inFlight = nextRequestSeq();
+        clearSourceUnreadCount(did, 'bluesky');
+        expect(setSourceUnreadCount(did, 'bluesky', false, 4, inFlight)).toBe(false);
+        expect(getSourceUnreadCount(did, 'bluesky', false)).toBe(0);
+    });
+
+    it('reports a change in either direction until a later fetch, but not for zero', () => {
+        const did = `did:plc:${uid()}`;
+        const changed = (seq: number) => hasUnreadChangedSince(did, 'bluesky', false, seq);
+        setSourceUnreadCount(did, 'bluesky', false, 5);
+        const fetched = nextRequestSeq();
+        expect(changed(fetched)).toBe(false);
+        setSourceUnreadCount(did, 'bluesky', false, 5);
+        expect(changed(fetched)).toBe(false);
+        setSourceUnreadCount(did, 'bluesky', false, 3);
+        expect(changed(fetched)).toBe(true);
+        setSourceUnreadCount(did, 'bluesky', false, 0);
+        expect(changed(fetched)).toBe(false);
+        setSourceUnreadCount(did, 'bluesky', false, 5);
+        expect(changed(fetched)).toBe(true);
     });
 });

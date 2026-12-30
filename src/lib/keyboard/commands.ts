@@ -1,5 +1,5 @@
 import { goto } from '$app/navigation';
-import { refreshSignal } from '$lib/refreshSignal.svelte';
+import { refreshAllColumns } from '$lib/components/column/columnRefreshRegistry';
 import { blurPost, columnTop, moveColumn, movePost } from './postNav';
 import { openImages, openMenu, openProfile, openThread, react, translate } from './postActions';
 
@@ -83,7 +83,7 @@ export const commands: readonly Command[] = [
     { id: 'publish.open', label: 'kb_new_post', category: 'global', keys: ['n'], run: (ctx) => ctx.invoke('publish.open') },
     { id: 'search.open', label: 'kb_search', category: 'global', keys: ['/'], run: () => { goto('/search'); return true; } },
     { id: 'search.selection', label: 'kb_search_selection', category: 'global', keys: ['shift+s'], run: () => searchSelection() },
-    { id: 'refresh.all', label: 'kb_refresh_all', category: 'global', keys: ['.'], run: () => { refreshSignal.bump(); return true; } },
+    { id: 'refresh.all', label: 'kb_refresh_all', category: 'global', keys: ['.'], run: () => { refreshAllColumns(); return true; } },
     { id: 'help.toggle', label: 'kb_help', category: 'global', keys: ['?'], run: (ctx) => { ctx.toggleHelp(); return true; } },
     { id: 'publish.close', label: 'kb_close_composer', category: 'global', keys: ['Escape'], group: 'escape', inEditable: true, run: (ctx) => ctx.invoke('publish.close') },
     { id: 'profile.edit.cancel', label: 'kb_cancel_profile_edit', category: 'global', keys: ['Escape'], group: 'escape', inEditable: true, run: (ctx) => ctx.invoke('profile.edit.cancel') },

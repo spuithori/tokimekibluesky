@@ -44,7 +44,7 @@
   import {fetchChottoArticle} from "$lib/chotto/mochottApi";
   import {getPollUrl} from "$lib/components/post/embedUtil";
   import {mergeSourceColor} from "$lib/merge/mergePalette";
-  import {refreshSignal} from "$lib/refreshSignal.svelte";
+  import {refreshAllColumns} from "$lib/components/column/columnRefreshRegistry";
   import {feedSeenAttachment} from "$lib/feedInteractions";
   import {contentLabelling, detectHide} from "$lib/timelineFilter";
   import {appState} from "$lib/classes/appState.svelte";
@@ -481,7 +481,7 @@
             });
 
             toast.success($_('success_register_pin'));
-            refreshSignal.bump();
+            refreshAllColumns();
         } catch (e) {
 
         }
@@ -499,7 +499,7 @@
             });
 
             toast.success($_('success_unregister_pin'));
-            refreshSignal.bump();
+            refreshAllColumns();
         } catch (e) {
 
         }

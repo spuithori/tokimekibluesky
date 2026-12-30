@@ -667,12 +667,12 @@
             {/if}
 
             <ColumnRefreshButton
-                    {index}
+                    {column}
                     {_agent}
                     bind:unique={unique}
                     bind:this={refreshEl}
                     {isJunk}
-                    {isRefreshing}
+                    isReloading={isRefreshing}
             ></ColumnRefreshButton>
 
             {#if homePlusRecipe}

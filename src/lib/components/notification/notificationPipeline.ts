@@ -1,10 +1,12 @@
 import type { Column } from '$lib/types/column';
 import {
-    bumpSeenEpoch,
     clearSourceUnreadCount,
     getNotificationLedger,
     getSourceUnreadCount,
+    hasUnreadChangedSince,
+    nextRequestSeq,
     resetNotificationLedger,
+    type NotificationLedger,
     type NotificationSource,
 } from './notificationLedger';
 import {
@@ -95,9 +97,16 @@ export interface NotificationRefreshResult {
     pruned: boolean;
 }
 
+interface NotificationSnapshot {
+    notifications: NotificationView[];
+    groups: NotificationGroup[];
+}
+
 export const NOTIFICATION_DEFAULT_FILTERS: NotificationFilter[] = ['like', 'repost', 'reply', 'mention', 'quote', 'follow', 'subscribed-post'];
 export const NOTIFICATION_FILTER_OPTIONS: NotificationFilter[] = ['like', 'repost', 'reply', 'mention', 'quote', 'follow', 'subscribed-post'];
 export const NOTIFICATION_FETCH_LIMIT = 25;
+export const NOTIFICATION_GAP_LIMIT = 100;
+export const NOTIFICATION_GAP_MAX_REQUESTS = 2;
 export const MAX_NOTIFICATIONS = 300;
 export const GET_POSTS_CHUNK_SIZE = 25;
 
@@ -153,6 +162,16 @@ export function syncNotificationBadges(columns: Column[], did: string): void {
             column.unreadCount = columnUnreadCount(column);
         }
     }
+}
+
+export function isNotificationColumnStale(column: Column): boolean {
+    const ledger = getNotificationLedger(column.id);
+    if (!ledger.fetchedReasons) {
+        return ledger.loadFailed;
+    }
+    const priority = column.settings?.notificationPriority === true;
+    return notificationSources(column).some(source =>
+        hasUnreadChangedSince(column.did, source, priority, ledger.fetchedSeq[source] ?? 0));
 }
 
 export function needsRefetchForFilter(column: Column): boolean {
@@ -422,20 +441,30 @@ export function applyLedgerToFeed(prevFeed: NotificationGroup[], notifications: 
     return result.sort((a, b) => new Date(b.latestIndexedAt).getTime() - new Date(a.latestIndexedAt).getTime());
 }
 
-export async function resolveSubjectPosts(ctx: NotificationCtx, groups: NotificationGroup[]): Promise<void> {
+function collectPosts(target: Map<string, NotificationPostView>, groups: NotificationGroup[]): void {
+    for (const group of groups) {
+        if (group?.post?.uri) {
+            target.set(group.post.uri, group.post);
+        }
+    }
+}
+
+function attachPosts(groups: NotificationGroup[], posts: Map<string, NotificationPostView>): void {
+    for (let i = 0; i < groups.length; i++) {
+        const group = groups[i];
+        const post = !group.post && group.subject ? posts.get(group.subject) : undefined;
+        if (post) {
+            groups[i] = { ...group, post };
+        }
+    }
+}
+
+export async function resolveSubjectPosts(ctx: NotificationCtx, groups: NotificationGroup[], signal?: AbortSignal): Promise<boolean> {
     const { column, columnState, _agent } = ctx;
 
     const knownPosts = new Map<string, NotificationPostView>();
-    for (const group of columnState.getFeed(column.id)) {
-        if (group?.post?.uri) {
-            knownPosts.set(group.post.uri, group.post);
-        }
-    }
-    for (const group of groups) {
-        if (group?.post?.uri) {
-            knownPosts.set(group.post.uri, group.post);
-        }
-    }
+    collectPosts(knownPosts, columnState.getFeed(column.id));
+    collectPosts(knownPosts, groups);
 
     const unresolved = [...new Set(
         groups
@@ -443,45 +472,81 @@ export async function resolveSubjectPosts(ctx: NotificationCtx, groups: Notifica
             .map(group => group.subject as string)
     )];
 
+    const requests: Promise<boolean>[] = [];
     for (let i = 0; i < unresolved.length; i += GET_POSTS_CHUNK_SIZE) {
-        const chunk = unresolved.slice(i, i + GET_POSTS_CHUNK_SIZE);
-        try {
-            const res = await _agent.xrpc.get('app.bsky.feed.getPosts', { uris: chunk });
-            for (const post of res.posts) {
-                knownPosts.set(post.uri, post);
+        const uris = unresolved.slice(i, i + GET_POSTS_CHUNK_SIZE);
+        requests.push((async () => {
+            try {
+                const res = await _agent.xrpc.get('app.bsky.feed.getPosts', { uris }, { signal });
+                for (const post of res.posts) {
+                    knownPosts.set(post.uri, post);
+                }
+                return true;
+            } catch (e) {
+                console.error(e);
+                return false;
             }
-        } catch (e) {
-            console.error(e);
-        }
+        })());
     }
 
-    for (const group of groups) {
-        if (group.subject) {
-            group.post = knownPosts.get(group.subject);
-        }
+    const results = requests.length ? await Promise.all(requests) : [];
+    attachPosts(groups, knownPosts);
+    return results.every(Boolean);
+}
+
+async function commitNotifications(
+    ctx: NotificationCtx,
+    ledger: NotificationLedger,
+    epoch: number,
+    build: (existing: NotificationView[], feed: NotificationGroup[]) => NotificationSnapshot,
+    signal?: AbortSignal,
+): Promise<{ notifications: NotificationView[]; resolved: boolean } | null> {
+    const { column, columnState } = ctx;
+    const baseNotifications = ledger.notifications;
+    const baseFeed = columnState.getFeed(column.id);
+
+    let next = build(baseNotifications, baseFeed);
+    const resolved = await resolveSubjectPosts(ctx, next.groups, signal);
+
+    if (ledger.epoch !== epoch) {
+        return null;
     }
+
+    const feed = columnState.getFeed(column.id);
+    if (ledger.notifications !== baseNotifications || feed !== baseFeed) {
+        const posts = new Map<string, NotificationPostView>();
+        collectPosts(posts, next.groups);
+        collectPosts(posts, feed);
+        next = build(ledger.notifications, feed);
+        attachPosts(next.groups, posts);
+    }
+
+    ledger.notifications = next.notifications;
+    if (feed.length !== next.groups.length || !feed.length || next.groups.some((group, i) => group !== feed[i])) {
+        columnState.setFeed(column.id, next.groups);
+    }
+
+    return { notifications: next.notifications, resolved };
 }
 
 export async function refreshNotificationColumn(
     ctx: NotificationCtx,
-    opts: { markAsRead?: boolean; allowPrune?: boolean } = {},
+    opts: { markAsRead?: boolean; allowPrune?: boolean; signal?: AbortSignal } = {},
 ): Promise<NotificationRefreshResult> {
-    if (notificationSourceMode(ctx.column) !== 'bluesky') {
-        return refreshSourcesColumn(ctx, opts);
-    }
-
-    const { column, columnState, _agent } = ctx;
+    const { column, columnState } = ctx;
     const markAsRead = opts.markAsRead ?? false;
+    const isBlueskyOnly = notificationSourceMode(column) === 'bluesky';
 
     const filter = ensureNotificationFilter(column);
     const ledger = getNotificationLedger(column.id);
     const epoch = ledger.epoch;
+    const seq = nextRequestSeq();
+    const startedAt = Date.now();
+    const willPrune = !!opts.allowPrune && ledger.notifications.length >= MAX_NOTIFICATIONS;
 
-    const res = await _agent.xrpc.get('app.bsky.notification.listNotifications', {
-        limit: NOTIFICATION_FETCH_LIMIT,
-        cursor: '',
-        reasons: filter,
-        ...(column.settings?.notificationPriority ? { priority: true } : {}),
+    const pages = await fetchSourcePages(ctx, notificationSources(column), filter, null, true, {
+        since: willPrune ? undefined : ledger.newestFetchedAt,
+        signal: opts.signal,
     });
 
     if (ledger.epoch !== epoch) {
@@ -489,90 +554,150 @@ export async function refreshNotificationColumn(
     }
 
     const onlyUnread = column.settings?.onlyShowUnread === true;
-    let fresh = filterNotifications((res.notifications ?? []).map(projectNotification), filter, {
-        onlyUnread,
-        followingOnly: column.settings?.notificationPriority === true,
-    });
-
-    let merged: NotificationView[];
-    let pruned = false;
-
-    if (onlyUnread) {
-        if (markAsRead) {
-            const shownUris = new Set(
-                columnState.getFeed(column.id).flatMap(group => group?.notifications?.map((item: NotificationView) => item.uri) ?? [])
-            );
-            fresh = fresh.filter(item => !shownUris.has(item.uri));
-        }
-        merged = mergeNotifications(fresh, []);
-    } else {
-        merged = mergeNotifications(fresh, ledger.notifications, { markKnownAsRead: markAsRead });
-        if (opts.allowPrune && merged.length > MAX_NOTIFICATIONS) {
-            merged = mergeNotifications(fresh, []);
-            column.data.cursor = res.cursor;
-            pruned = true;
-        }
+    const filterOpts = { onlyUnread, followingOnly: column.settings?.notificationPriority === true };
+    const received = pages.flatMap(page => page.items);
+    let fresh = filterNotifications(received, filter, filterOpts);
+    if (!isBlueskyOnly) {
+        fresh.sort(byNewest);
     }
+    if (onlyUnread && markAsRead) {
+        const shownUris = new Set(
+            columnState.getFeed(column.id).flatMap(group => group?.notifications?.map((item: NotificationView) => item.uri) ?? [])
+        );
+        fresh = fresh.filter(item => !shownUris.has(item.uri));
+    }
+    const readUris = onlyUnread ? new Set(received.filter(item => item.isRead).map(item => item.uri)) : undefined;
 
-    const groups = applyLedgerToFeed(columnState.getFeed(column.id), merged);
-    await resolveSubjectPosts(ctx, groups);
+    const recovered = ledger.loadFailed && !ledger.fetchedReasons;
+    let pruned = false;
+    let cursors: SourceCursors | null = null;
 
-    if (ledger.epoch !== epoch) {
+    const committed = await commitNotifications(ctx, ledger, epoch, (existing, feed) => {
+        pruned = false;
+        let notifications: NotificationView[];
+
+        if (onlyUnread) {
+            notifications = mergeNotifications(fresh, markAsRead ? [] : existing.filter(item => !readUris!.has(item.uri)));
+        } else {
+            notifications = mergeNotifications(fresh, existing, { markKnownAsRead: markAsRead });
+            if (opts.allowPrune && notifications.length > MAX_NOTIFICATIONS) {
+                notifications = mergeNotifications(fresh, []);
+                pruned = true;
+            }
+        }
+
+        if (isBlueskyOnly) {
+            return { notifications, groups: applyLedgerToFeed(feed, notifications) };
+        }
+
+        cursors = pruned ? null : readSourceCursors(column);
+        if (!cursors) {
+            cursors = {};
+            for (const page of pages) {
+                cursors[page.source] = cursorFromPage(page, filterNotifications(page.items, filter, filterOpts).length, onlyUnread);
+            }
+        }
+        return { notifications, groups: applyLedgerToFeed(feed, visibleNotifications(column, notifications, cursors)) };
+    }, opts.signal);
+
+    if (!committed) {
         return { newestIndexedAt: undefined, pruned: false };
     }
 
-    ledger.notifications = merged;
-    ledger.fetchedReasons = [...filter];
-    columnState.setFeed(column.id, groups);
+    if (cursors) {
+        writeSourceCursors(column, cursors);
+    } else if (pruned || recovered) {
+        column.data.cursor = pages[0].cursor;
+    }
+    if (pruned) {
+        ledger.epoch += 1;
+    }
+    recordFetch(ledger, filter, pages, seq, startedAt, committed.resolved);
 
-    return { newestIndexedAt: merged[0]?.indexedAt, pruned };
+    return { newestIndexedAt: committed.notifications[0]?.indexedAt, pruned: pruned || recovered };
+}
+
+function recordFetch(
+    ledger: NotificationLedger,
+    filter: string[],
+    pages: SourcePage[],
+    seq: number,
+    startedAt: number,
+    resolved: boolean,
+): void {
+    ledger.fetchedReasons = [...filter];
+    ledger.loadFailed = false;
+    ledger.fetchedAt = Math.max(ledger.fetchedAt ?? 0, startedAt);
+
+    for (const page of pages) {
+        if (resolved) {
+            ledger.fetchedSeq[page.source] = Math.max(ledger.fetchedSeq[page.source] ?? 0, seq);
+        }
+        if (page.source === 'bluesky' && page.newest) {
+            ledger.newestFetchedAt = Math.max(ledger.newestFetchedAt ?? 0, Date.parse(page.newest));
+        }
+    }
 }
 
 export async function loadMoreNotificationColumn(ctx: NotificationCtx): Promise<'loaded' | 'complete'> {
-    if (notificationSourceMode(ctx.column) !== 'bluesky') {
-        return loadMoreSourcesColumn(ctx);
-    }
+    const ledger = getNotificationLedger(ctx.column.id);
+    const epoch = ledger.epoch;
 
-    const { column, columnState, _agent } = ctx;
+    try {
+        return notificationSourceMode(ctx.column) === 'bluesky'
+            ? await loadMoreBlueskyColumn(ctx)
+            : await loadMoreSourcesColumn(ctx);
+    } catch (e) {
+        if (!ledger.fetchedReasons && ledger.epoch === epoch) {
+            ledger.loadFailed = true;
+        }
+        throw e;
+    }
+}
+
+async function loadMoreBlueskyColumn(ctx: NotificationCtx): Promise<'loaded' | 'complete'> {
+    const { column } = ctx;
 
     const filter = ensureNotificationFilter(column);
     const ledger = getNotificationLedger(column.id);
     const epoch = ledger.epoch;
+    const isFirstPage = !column.data.cursor;
+    const seq = nextRequestSeq();
+    const startedAt = Date.now();
 
-    const res = await _agent.xrpc.get('app.bsky.notification.listNotifications', {
-        limit: NOTIFICATION_FETCH_LIMIT,
-        cursor: column.data.cursor,
-        reasons: filter,
-        ...(column.settings?.notificationPriority ? { priority: true } : {}),
-    });
+    const page = await fetchSourcePage(ctx, 'bluesky', filter, column.data.cursor as string | undefined);
 
     if (ledger.epoch !== epoch) {
         return 'complete';
     }
-
-    column.data.cursor = res.cursor;
 
     const onlyUnread = column.settings?.onlyShowUnread === true;
-    const knownUris = new Set(ledger.notifications.map(item => item.uri));
-    const pageItems = filterNotifications((res.notifications ?? []).map(projectNotification), filter, {
+    const items = filterNotifications(page.items, filter, {
         onlyUnread,
         followingOnly: column.settings?.notificationPriority === true,
-    }).filter(item => !knownUris.has(item.uri));
+    });
+    let added = 0;
 
-    const nextNotifications = [...ledger.notifications, ...pageItems];
-    const groups = applyLedgerToFeed(columnState.getFeed(column.id), nextNotifications);
-    await resolveSubjectPosts(ctx, groups);
+    const committed = await commitNotifications(ctx, ledger, epoch, (existing, feed) => {
+        const knownUris = new Set(existing.map(item => item.uri));
+        const pageItems = items.filter(item => !knownUris.has(item.uri));
+        const notifications = [...existing, ...pageItems];
+        added = pageItems.length;
+        return { notifications, groups: applyLedgerToFeed(feed, notifications) };
+    });
 
-    if (ledger.epoch !== epoch) {
+    if (!committed) {
         return 'complete';
     }
 
-    ledger.notifications = nextNotifications;
-    ledger.fetchedReasons = [...filter];
-    columnState.setFeed(column.id, groups);
+    column.data.cursor = page.cursor;
+    if (isFirstPage) {
+        recordFetch(ledger, filter, [page], seq, startedAt, committed.resolved);
+    } else {
+        ledger.fetchedReasons = [...filter];
+    }
 
-    const hasMore = res.cursor && (onlyUnread ? pageItems.length : res.notifications.length);
-    return hasMore ? 'loaded' : 'complete';
+    return page.cursor && (onlyUnread ? added : page.rawCount) ? 'loaded' : 'complete';
 }
 
 function newestMochottIndexedAt(items: NotificationView[]): string | undefined {
@@ -595,7 +720,9 @@ async function markSourceSeen(ctx: NotificationCtx, source: NotificationSource, 
     const { column, _agent } = ctx;
 
     if (source === 'bluesky') {
-        await _agent.xrpc.post('app.bsky.notification.updateSeen', { seenAt: new Date().toISOString() });
+        const { fetchedAt, newestFetchedAt } = getNotificationLedger(column.id);
+        const seenAt = scope === 'shown' && fetchedAt ? Math.max(fetchedAt, newestFetchedAt ?? 0) : Date.now();
+        await _agent.xrpc.post('app.bsky.notification.updateSeen', { seenAt: new Date(seenAt).toISOString() });
     } else if (scope === 'all') {
         await updateMochottSeen(_agent);
     } else {
@@ -606,7 +733,6 @@ async function markSourceSeen(ctx: NotificationCtx, source: NotificationSource, 
         await updateMochottSeen(_agent, seenAt);
     }
 
-    bumpSeenEpoch(column.did, source);
     clearSourceUnreadCount(column.did, source);
     return true;
 }
@@ -631,7 +757,7 @@ export async function markNotificationsSeen(ctx: NotificationCtx): Promise<void>
 }
 
 export async function markAllNotificationsRead(ctx: NotificationCtx): Promise<void> {
-    const { column, columnState } = ctx;
+    const { column } = ctx;
     const sources = notificationSources(column);
 
     const results = await Promise.allSettled(sources.map(source => markSourceSeen(ctx, source, 'all')));
@@ -649,18 +775,11 @@ export async function markAllNotificationsRead(ctx: NotificationCtx): Promise<vo
     column.unreadCount = columnUnreadCount(column);
 
     const ledger = getNotificationLedger(column.id);
-    const epoch = ledger.epoch;
-    ledger.notifications = ledger.notifications.map(item =>
-        item.isRead || !marked.has(sourceOf(item)) ? item : { ...item, isRead: true });
-
-    const groups = applyLedgerToFeed(columnState.getFeed(column.id), visibleNotifications(column, ledger.notifications));
-    await resolveSubjectPosts(ctx, groups);
-
-    if (ledger.epoch !== epoch) {
-        return;
-    }
-
-    columnState.setFeed(column.id, groups);
+    await commitNotifications(ctx, ledger, ledger.epoch, (existing, feed) => {
+        const notifications = existing.map(item =>
+            item.isRead || !marked.has(sourceOf(item)) ? item : { ...item, isRead: true });
+        return { notifications, groups: applyLedgerToFeed(feed, visibleNotifications(column, notifications)) };
+    });
 }
 
 interface SourceCursor {
@@ -677,6 +796,12 @@ interface SourcePage {
     rawCount: number;
     cursor?: string;
     oldest?: string;
+    newest?: string;
+}
+
+interface FetchOptions {
+    since?: number;
+    signal?: AbortSignal;
 }
 
 function sourceOf(item: NotificationView): NotificationSource {
@@ -735,24 +860,40 @@ function visibleNotifications(column: Column, items: NotificationView[], cursors
     return cutoff === -Infinity ? items : items.filter(item => Date.parse(item.indexedAt) >= cutoff);
 }
 
-async function fetchSourcePage(ctx: NotificationCtx, source: NotificationSource, filter: string[], cursor: string | undefined): Promise<SourcePage> {
+async function fetchBlueskyPage(ctx: NotificationCtx, filter: string[], cursor: string | undefined, opts: FetchOptions): Promise<SourcePage> {
     const { column, _agent } = ctx;
+    const raw: any[] = [];
+    let nextCursor = cursor || undefined;
 
-    if (source === 'bluesky') {
+    for (let i = 0; i <= NOTIFICATION_GAP_MAX_REQUESTS; i++) {
         const res = await _agent.xrpc.get('app.bsky.notification.listNotifications', {
-            limit: NOTIFICATION_FETCH_LIMIT,
-            cursor: cursor ?? '',
+            limit: i === 0 ? NOTIFICATION_FETCH_LIMIT : NOTIFICATION_GAP_LIMIT,
+            cursor: nextCursor ?? '',
             reasons: filter,
             ...(column.settings?.notificationPriority ? { priority: true } : {}),
-        });
-        const raw = res.notifications ?? [];
-        return {
-            source,
-            items: raw.map(projectNotification),
-            rawCount: raw.length,
-            cursor: res.cursor,
-            oldest: raw[raw.length - 1]?.indexedAt,
-        };
+        }, { signal: opts.signal });
+        const items = res.notifications ?? [];
+        raw.push(...items);
+        nextCursor = res.cursor;
+
+        if (opts.since === undefined || !nextCursor || !items.length || Date.parse(items[items.length - 1].indexedAt) <= opts.since) {
+            break;
+        }
+    }
+
+    return {
+        source: 'bluesky',
+        items: raw.map(projectNotification),
+        rawCount: raw.length,
+        cursor: nextCursor,
+        oldest: raw[raw.length - 1]?.indexedAt,
+        newest: raw[0]?.indexedAt,
+    };
+}
+
+async function fetchSourcePage(ctx: NotificationCtx, source: NotificationSource, filter: string[], cursor: string | undefined, opts: FetchOptions = {}): Promise<SourcePage> {
+    if (source === 'bluesky') {
+        return fetchBlueskyPage(ctx, filter, cursor, opts);
     }
 
     const types = mochottTypesFor(filter);
@@ -760,11 +901,11 @@ async function fetchSourcePage(ctx: NotificationCtx, source: NotificationSource,
         return { source, items: [], rawCount: 0 };
     }
 
-    const res = await listMochottNotifications(_agent, {
+    const res = await listMochottNotifications(ctx._agent, {
         limit: NOTIFICATION_FETCH_LIMIT,
         ...(cursor ? { cursor } : {}),
         types,
-    });
+    }, opts.signal);
     const raw = res.notifications ?? [];
     return {
         source,
@@ -781,9 +922,10 @@ async function fetchSourcePages(
     filter: string[],
     cursors: SourceCursors | null,
     requireAny: boolean,
+    opts: FetchOptions = {},
 ): Promise<SourcePage[]> {
     const tolerant = notificationSources(ctx.column).length > 1;
-    const settled = await Promise.allSettled(targets.map(source => fetchSourcePage(ctx, source, filter, cursors?.[source]?.cursor)));
+    const settled = await Promise.allSettled(targets.map(source => fetchSourcePage(ctx, source, filter, cursors?.[source]?.cursor, opts)));
     const pages: SourcePage[] = [];
     let failure: unknown;
     for (const result of settled) {
@@ -802,72 +944,8 @@ async function fetchSourcePages(
     return pages;
 }
 
-async function refreshSourcesColumn(
-    ctx: NotificationCtx,
-    opts: { markAsRead?: boolean; allowPrune?: boolean },
-): Promise<NotificationRefreshResult> {
-    const { column, columnState } = ctx;
-    const markAsRead = opts.markAsRead ?? false;
-
-    const filter = ensureNotificationFilter(column);
-    const ledger = getNotificationLedger(column.id);
-    const epoch = ledger.epoch;
-
-    const pages = await fetchSourcePages(ctx, notificationSources(column), filter, null, true);
-
-    if (ledger.epoch !== epoch) {
-        return { newestIndexedAt: undefined, pruned: false };
-    }
-
-    const onlyUnread = column.settings?.onlyShowUnread === true;
-    const filterOpts = { onlyUnread, followingOnly: column.settings?.notificationPriority === true };
-    let fresh = filterNotifications(pages.flatMap(page => page.items), filter, filterOpts).sort(byNewest);
-
-    let cursors = readSourceCursors(column);
-    let merged: NotificationView[];
-    let pruned = false;
-
-    if (onlyUnread) {
-        if (markAsRead) {
-            const shownUris = new Set(
-                columnState.getFeed(column.id).flatMap(group => group?.notifications?.map((item: NotificationView) => item.uri) ?? [])
-            );
-            fresh = fresh.filter(item => !shownUris.has(item.uri));
-        }
-        merged = mergeNotifications(fresh, []);
-    } else {
-        merged = mergeNotifications(fresh, ledger.notifications, { markKnownAsRead: markAsRead });
-        if (opts.allowPrune && merged.length > MAX_NOTIFICATIONS) {
-            merged = mergeNotifications(fresh, []);
-            cursors = null;
-            pruned = true;
-        }
-    }
-
-    if (!cursors) {
-        cursors = {};
-        for (const page of pages) {
-            cursors[page.source] = cursorFromPage(page, filterNotifications(page.items, filter, filterOpts).length, onlyUnread);
-        }
-    }
-
-    const groups = applyLedgerToFeed(columnState.getFeed(column.id), visibleNotifications(column, merged, cursors));
-    await resolveSubjectPosts(ctx, groups);
-
-    if (ledger.epoch !== epoch) {
-        return { newestIndexedAt: undefined, pruned: false };
-    }
-
-    writeSourceCursors(column, cursors);
-    ledger.notifications = merged;
-    ledger.fetchedReasons = [...filter];
-    columnState.setFeed(column.id, groups);
-
-    return { newestIndexedAt: merged[0]?.indexedAt, pruned };
-}
-
 async function loadMoreSourcesColumn(ctx: NotificationCtx): Promise<'loaded' | 'complete'> {
-    const { column, columnState } = ctx;
+    const { column } = ctx;
 
     const filter = ensureNotificationFilter(column);
     const ledger = getNotificationLedger(column.id);
@@ -884,7 +962,10 @@ async function loadMoreSourcesColumn(ctx: NotificationCtx): Promise<'loaded' | '
         ? unfetched
         : [pending.reduce((a, b) => Date.parse(cursors[b]!.oldest!) > Date.parse(cursors[a]!.oldest!) ? b : a)];
 
-    const pages = await fetchSourcePages(ctx, targets, filter, cursors, false);
+    const isFirstPage = !ledger.fetchedReasons;
+    const seq = nextRequestSeq();
+    const startedAt = Date.now();
+    const pages = await fetchSourcePages(ctx, targets, filter, cursors, isFirstPage);
 
     if (ledger.epoch !== epoch) {
         return 'complete';
@@ -907,18 +988,22 @@ async function loadMoreSourcesColumn(ctx: NotificationCtx): Promise<'loaded' | '
         }
     }
 
-    const nextNotifications = [...ledger.notifications, ...pageItems].sort(byNewest);
-    const groups = applyLedgerToFeed(columnState.getFeed(column.id), visibleNotifications(column, nextNotifications, cursors));
-    await resolveSubjectPosts(ctx, groups);
+    const committed = await commitNotifications(ctx, ledger, epoch, (existing, feed) => {
+        const known = new Set(existing.map(item => item.uri));
+        const notifications = [...existing, ...pageItems.filter(item => !known.has(item.uri))].sort(byNewest);
+        return { notifications, groups: applyLedgerToFeed(feed, visibleNotifications(column, notifications, cursors)) };
+    });
 
-    if (ledger.epoch !== epoch) {
+    if (!committed) {
         return 'complete';
     }
 
     writeSourceCursors(column, cursors);
-    ledger.notifications = nextNotifications;
-    ledger.fetchedReasons = [...filter];
-    columnState.setFeed(column.id, groups);
+    if (isFirstPage) {
+        recordFetch(ledger, filter, pages, seq, startedAt, committed.resolved);
+    } else {
+        ledger.fetchedReasons = [...filter];
+    }
 
     return sources.some(source => !cursors[source]?.done) ? 'loaded' : 'complete';
 }

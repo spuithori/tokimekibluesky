@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { onDestroy } from 'svelte';
     import { _ } from 'tokimeki-i18n';
     import {agent, settings} from '$lib/stores';
     import {getColumnState} from "$lib/classes/columnState.svelte";
@@ -17,28 +18,23 @@
     import TimelineItem from "./TimelineItem.svelte";
     import {
         NOTIFICATION_FILTER_OPTIONS,
-        claimNotificationChime,
         ensureNotificationFilter,
         loadMoreNotificationColumn,
         needsRefetchForFilter,
         notificationSourceMode,
-        refreshNotificationColumn,
         resetNotificationColumnData,
     } from "$lib/components/notification/notificationPipeline";
     import {MOCHOTT_FILTER_OPTIONS} from "$lib/components/notification/mochottNotifications";
-    import {instantPlaySound} from "$lib/sounds";
     import Infinite from "$lib/components/utils/Infinite.svelte";
 
     let { index, isJunk, _agent = $agent, unique, column: columnProp = undefined } = $props();
     let columnState = getColumnState(isJunk);
     const column = $derived(columnProp ?? columnState.getColumn(index));
-    let sound = $derived(column.settings?.playSound);
     let isOnlyShowUnread = $derived(column.settings?.onlyShowUnread);
     let id = $derived(column.id);
     let sourceMode = $derived(notificationSourceMode(column));
     let filterOptions = $derived(sourceMode === 'mochott' ? MOCHOTT_FILTER_OPTIONS : NOTIFICATION_FILTER_OPTIONS);
     let filterEpoch = $state(Symbol());
-    let notificationTimeoutId: ReturnType<typeof setTimeout>;
     let filterDebounceId: ReturnType<typeof setTimeout>;
 
     const filterIcons: Record<string, typeof Heart> = {
@@ -53,42 +49,9 @@
 
     ensureNotificationFilter(column);
 
-    const handleServiceWorkerMessage = (event: MessageEvent) => {
-        if (event.data.type === 'notification_event') {
-            const eventDid = event.data.data?.did;
-
-            if (eventDid && eventDid === column.did && sourceMode !== 'mochott') {
-                clearTimeout(notificationTimeoutId);
-                notificationTimeoutId = setTimeout(putNotifications, 2000);
-            }
-        }
-    };
-
-    if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.addEventListener('message', handleServiceWorkerMessage);
-    }
-
-    $effect(() => {
-        return () => {
-            if ('serviceWorker' in navigator) {
-                navigator.serviceWorker.removeEventListener('message', handleServiceWorkerMessage);
-            }
-            clearTimeout(notificationTimeoutId);
-            clearTimeout(filterDebounceId);
-        }
-    })
-
-    async function putNotifications() {
-        try {
-            const { newestIndexedAt } = await refreshNotificationColumn({ column, columnState, _agent });
-
-            if (claimNotificationChime(column.id, newestIndexedAt) && sound) {
-                instantPlaySound(sound);
-            }
-        } catch (e) {
-            console.error(e);
-        }
-    }
+    onDestroy(() => {
+        clearTimeout(filterDebounceId);
+    });
 
     const handleLoadMore = async (loaded: () => void, complete: () => void) => {
         try {

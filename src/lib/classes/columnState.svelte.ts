@@ -21,6 +21,18 @@ export function setColumnRemoveListener(listener: ColumnRemoveListener | undefin
     columnRemoveListener = listener;
 }
 
+const UNSAVED_COLUMN_KEYS = new Set<keyof Column>(['scrollElement', 'data', 'unreadCount', 'lastRefresh']);
+
+function savedColumnFields(column: Column): Omit<Column, 'scrollElement' | 'data' | 'unreadCount' | 'lastRefresh'> {
+    const saved: Record<string, unknown> = {};
+    for (const key of Reflect.ownKeys(column) as (keyof Column)[]) {
+        if (!UNSAVED_COLUMN_KEYS.has(key)) {
+            saved[key] = column[key];
+        }
+    }
+    return saved as Column;
+}
+
 export class ColumnState {
     columns = $state<Column[]>([]);
     slots = $state<Slot[]>([]);
@@ -138,13 +150,18 @@ export class ColumnState {
 
     columnById = $derived(new Map(this.columns.map(c => [c.id, c] as const)));
 
-    syncColumns = $derived(this.columns.map(({ scrollElement, data, ...rest }) => ({
-        ...rest,
-        data: {
-            feed: !settingsState?.settings?.markedUnread ? [] : rest.algorithm?.type === 'notification' ? [] : this._feeds.get(rest.id) ?? [],
-            cursor: !settingsState?.settings?.markedUnread ? '' : rest.algorithm?.type === 'notification' ? '' : data?.cursor || '',
-        },
-    })));
+    private savedFields = $derived(this.columns.map(column => $state.snapshot(savedColumnFields(column))));
+
+    syncColumns = $derived(this.columns.map((column, index) => {
+        const keepsFeed = settingsState?.settings?.markedUnread && column.algorithm?.type !== 'notification';
+        return {
+            ...this.savedFields[index],
+            data: {
+                feed: keepsFeed ? this._feeds.get(column.id) ?? [] : [],
+                cursor: keepsFeed ? column.data?.cursor || '' : '',
+            },
+        };
+    }));
     isColumnsLoaded = $state(false);
     loadFailed = $state(false);
 

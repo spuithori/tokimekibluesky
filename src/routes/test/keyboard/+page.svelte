@@ -1,9 +1,10 @@
 <script lang="ts">
+    import { onDestroy } from 'svelte';
     import '../../timeline.css';
     import VirtualList from '$lib/components/virtual/VirtualList.svelte';
     import ShortcutHelp from '$lib/keyboard/ShortcutHelp.svelte';
     import { shortcutManager } from '$lib/keyboard/shortcutManager.svelte';
-    import { refreshSignal } from '$lib/refreshSignal.svelte';
+    import { registerColumnRefresh } from '$lib/components/column/columnRefreshRegistry';
     import { settingsStore } from '$lib/settings/settings.svelte';
 
     interface FakePost {
@@ -48,6 +49,9 @@
     $effect(() => shortcutManager.provide('publish.open', () => { log('publish.open'); return true; }));
     $effect(() => shortcutManager.provide('column.jump', (index) => { log(`jump:${index}`); return true; }));
 
+    let refreshCount = 0;
+    onDestroy(registerColumnRefresh({ column: () => undefined, refresh: () => { refreshCount += 1; } }));
+
     if (typeof window !== 'undefined') {
         (window as Window & { __keyboardTest?: unknown }).__keyboardTest = {
             ready: true,
@@ -58,7 +62,7 @@
             columnScrollTop: (id: string) => scrollEls[id]?.scrollTop ?? null,
             scrollColumn: (id: string, top: number) => { const el = scrollEls[id]; if (el) el.scrollTop = top; },
             helpOpen: () => shortcutManager.helpOpen,
-            refreshCount: () => refreshSignal.count,
+            refreshCount: () => refreshCount,
             openDialogs: () => document.querySelectorAll('dialog[open]').length,
             focusedComposeKeydown: (key: string) => {
                 const target = document.activeElement ?? document.body;

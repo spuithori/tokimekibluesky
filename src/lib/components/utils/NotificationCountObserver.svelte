@@ -1,91 +1,61 @@
 <script lang="ts">
-  import {agents, pauseColumn, workerTimer} from "$lib/stores";
-  import {getAccountIdByDid} from "$lib/util";
+  import {agentsByDid, pauseColumn, workerTimer} from "$lib/stores";
   import {onDestroy} from "svelte";
   import {getColumnState} from "$lib/classes/columnState.svelte";
-  import {getSeenEpoch, setSourceUnreadCount, type NotificationSource} from "$lib/components/notification/notificationLedger";
-  import {notificationSources, syncNotificationBadges} from "$lib/components/notification/notificationPipeline";
-  import {getMochottUnreadCount, mochottTypesFor} from "$lib/components/notification/mochottNotifications";
+  import type {NotificationSource} from "$lib/components/notification/notificationLedger";
+  import {runAutoRefreshes} from "$lib/components/column/columnRefreshRegistry";
+  import {isPollDue, pollNotificationCounts} from "$lib/components/notification/notificationPoll";
 
-  interface CountTarget {
-      priorities: Set<boolean>;
-      mochottTypes: Set<string>;
-  }
-
+  const PUSH_DELAY_MS = 2000;
   const columnState = getColumnState();
+  const pushTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  let lastPolledAt = 0;
 
-  function collectTargets(): Map<string, CountTarget> {
-      const targets = new Map<string, CountTarget>();
-
-      for (const column of columnState.columns) {
-          if (column?.algorithm?.type !== 'notification') {
-              continue;
-          }
-          let target = targets.get(column.did);
-          if (!target) {
-              target = { priorities: new Set(), mochottTypes: new Set() };
-              targets.set(column.did, target);
-          }
-          for (const source of notificationSources(column)) {
-              if (source === 'bluesky') {
-                  target.priorities.add(column.settings?.notificationPriority === true);
-              } else {
-                  for (const type of mochottTypesFor(Array.isArray(column.filter) ? column.filter : [])) {
-                      target.mochottTypes.add(type);
-                  }
-              }
-          }
+  function poll(did?: string, source?: NotificationSource) {
+      if ($pauseColumn || !columnState.isColumnsLoaded) {
+          return;
       }
-
-      return targets;
+      if (!did) {
+          lastPolledAt = Date.now();
+      }
+      pollNotificationCounts({
+          columns: columnState.columns,
+          agentFor: (target) => $agentsByDid.get(target),
+          did,
+          source,
+      });
   }
 
-  function track(did: string, source: NotificationSource, priority: boolean, request: Promise<number>) {
-      const epochAtRequest = getSeenEpoch(did, source);
-      request
-          .then((count: number) => {
-              if (getSeenEpoch(did, source) !== epochAtRequest) {
-                  return;
-              }
-              setSourceUnreadCount(did, source, priority, count);
-              syncNotificationBadges(columnState.columns, did);
-          })
-          .catch((e: unknown) => {
-              console.error(e);
-          });
-  }
-
-  function updateCount() {
+  function handleTimer(event: MessageEvent<number>) {
       if ($pauseColumn) {
           return;
       }
-
-      for (const [did, target] of collectTargets()) {
-          const accountId = getAccountIdByDid($agents, did);
-          const _agent = accountId !== undefined ? $agents.get(accountId) : undefined;
-          if (!_agent) {
-              continue;
-          }
-
-          for (const priority of target.priorities) {
-              track(did, 'bluesky', priority, _agent.getNotificationCount(priority));
-          }
-          if (target.mochottTypes.size) {
-              track(did, 'mochott', false, getMochottUnreadCount(_agent, [...target.mochottTypes]));
-          }
+      if (isPollDue(lastPolledAt, Date.now())) {
+          poll();
       }
-  }
-  updateCount();
-
-  function handleTimer(e: MessageEvent) {
-      if (e.data % 30 === 0) {
-          updateCount();
-      }
+      runAutoRefreshes(event.data);
   }
 
+  function handleServiceWorkerMessage(event: MessageEvent) {
+      const did = event.data?.type === 'notification_event' ? event.data.data?.did : undefined;
+      if (!did || pushTimers.has(did)) {
+          return;
+      }
+      pushTimers.set(did, setTimeout(() => {
+          pushTimers.delete(did);
+          poll(did, 'bluesky');
+      }, PUSH_DELAY_MS));
+  }
+
+  poll();
   $workerTimer.addEventListener('message', handleTimer);
+  navigator.serviceWorker?.addEventListener('message', handleServiceWorkerMessage);
 
   onDestroy(() => {
       $workerTimer.removeEventListener('message', handleTimer);
+      navigator.serviceWorker?.removeEventListener('message', handleServiceWorkerMessage);
+      pushTimers.forEach(clearTimeout);
   })
 </script>
+
+<svelte:window ononline={() => poll()}></svelte:window>

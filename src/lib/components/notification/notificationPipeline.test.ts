@@ -22,7 +22,7 @@ import {
     type NotificationView,
     type NotificationCtx,
 } from './notificationPipeline';
-import { getNotificationLedger, getSeenEpoch, resetNotificationLedger } from './notificationLedger';
+import { getNotificationLedger, getSourceUnreadCount, nextRequestSeq, resetNotificationLedger, setSourceUnreadCount } from './notificationLedger';
 
 let seq = 0;
 let ctxSeq = 0;
@@ -388,7 +388,7 @@ describe('resolveSubjectPosts', () => {
     it('keeps other groups alive when getPosts fails', async () => {
         const { ctx } = makeCtx({ getPostsError: true });
         const groups = bundleNotifications([makeNotification()]);
-        await expect(resolveSubjectPosts(ctx, groups)).resolves.toBeUndefined();
+        await expect(resolveSubjectPosts(ctx, groups)).resolves.toBe(false);
         expect(groups[0].post).toBeUndefined();
     });
 });
@@ -451,16 +451,17 @@ describe('refreshNotificationColumn', () => {
         expect(getNotificationLedger(column.id).notifications.length).toBe(MAX_NOTIFICATIONS + 1);
     });
 
-    it('replaces the ledger with unread only in onlyShowUnread mode', async () => {
+    it('keeps loaded unread items on auto refresh in onlyShowUnread mode and drops those read elsewhere', async () => {
         const read = makeNotification({ isRead: true });
         const unread = makeNotification();
+        const loaded = makeNotification();
         const { ctx, column } = makeCtx({
             settings: { onlyShowUnread: true },
-            notifications: [makeNotification()],
+            notifications: [loaded, { ...read, isRead: false }],
             listResponses: [{ cursor: 'c1', notifications: [read, unread] }],
         });
         await refreshNotificationColumn(ctx);
-        expect(getNotificationLedger(column.id).notifications).toEqual([unread]);
+        expect(getNotificationLedger(column.id).notifications).toEqual([unread, loaded]);
     });
 
     it('drops already shown notifications on manual onlyShowUnread refresh', async () => {
@@ -560,16 +561,31 @@ describe('markNotificationsSeen', () => {
         expect(column.unreadCount).toBe(3);
     });
 
-    it('bumps the seen epoch on success only', async () => {
+    it('discards in-flight counts on success only', async () => {
         const { ctx, column } = makeCtx();
-        const before = getSeenEpoch(column.did);
+        column.did = 'did:plc:seen-ok';
+        const inFlight = nextRequestSeq();
         await markNotificationsSeen(ctx);
-        expect(getSeenEpoch(column.did)).toBe(before + 1);
+        expect(setSourceUnreadCount(column.did, 'bluesky', false, 5, inFlight)).toBe(false);
+        expect(getSourceUnreadCount(column.did, 'bluesky', false)).toBe(0);
 
         const failing = makeCtx({ updateSeenError: true });
-        const beforeFail = getSeenEpoch(failing.column.did);
+        failing.column.did = 'did:plc:seen-fail';
+        const kept = nextRequestSeq();
         await markNotificationsSeen(failing.ctx);
-        expect(getSeenEpoch(failing.column.did)).toBe(beforeFail);
+        expect(setSourceUnreadCount(failing.column.did, 'bluesky', false, 5, kept)).toBe(true);
+    });
+
+    it('sends the time of the fetch so later arrivals stay unread', async () => {
+        const { ctx, xrpcPost } = makeCtx({ listResponses: [{ cursor: 'c1', notifications: [makeNotification()] }] });
+        const before = Date.now();
+        await refreshNotificationColumn(ctx);
+        const after = Date.now();
+        await new Promise(resolve => setTimeout(resolve, 20));
+        await markNotificationsSeen(ctx);
+        const seenAt = Date.parse((xrpcPost.mock.calls[0] as any[])[1].seenAt);
+        expect(seenAt).toBeGreaterThanOrEqual(before);
+        expect(seenAt).toBeLessThanOrEqual(after);
     });
 });
 

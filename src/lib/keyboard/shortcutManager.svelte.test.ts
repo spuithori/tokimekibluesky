@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import { settingsStore } from '$lib/settings/settings.svelte';
-import { refreshSignal } from '$lib/refreshSignal.svelte';
+import { registerColumnRefresh } from '$lib/components/column/columnRefreshRegistry';
 import { ShortcutManager, isEditableTarget } from './shortcutManager.svelte';
 
 function press(target: EventTarget, init: KeyboardEventInit): KeyboardEvent {
@@ -126,9 +126,11 @@ describe('dispatch', () => {
     });
 
     it('routes global commands: refresh bump, help toggle, column jump index', () => {
-        const before = refreshSignal.count;
+        const refresh = vi.fn();
+        const unregister = registerColumnRefresh({ column: () => undefined, refresh });
         press(document.body, { key: '.' });
-        expect(refreshSignal.count).toBe(before + 1);
+        expect(refresh).toHaveBeenCalledExactlyOnceWith(false);
+        unregister();
         press(document.body, { key: '?', shiftKey: true });
         expect(manager.helpOpen).toBe(true);
         const jump = vi.fn(() => true);
@@ -138,9 +140,11 @@ describe('dispatch', () => {
     });
 
     it('does not fire when a modifier is held', () => {
-        const before = refreshSignal.count;
+        const refresh = vi.fn();
+        const unregister = registerColumnRefresh({ column: () => undefined, refresh });
         expect(press(document.body, { key: '.', ctrlKey: true }).defaultPrevented).toBe(false);
-        expect(refreshSignal.count).toBe(before);
+        expect(refresh).not.toHaveBeenCalled();
+        unregister();
     });
 
     it('detaches cleanly', () => {

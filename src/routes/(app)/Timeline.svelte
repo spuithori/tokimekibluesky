@@ -1,5 +1,4 @@
 <script lang="ts">
-  import {JUNK_SCROLL_SELECTOR} from '$lib/components/virtual/scroll-helpers';
   import {_} from "tokimeki-i18n";
   import {agent, realtime, settings, changedFollowData} from '$lib/stores';
   import TimelineItem from "./TimelineItem.svelte";
@@ -15,7 +14,7 @@
   import Infinite from "$lib/components/utils/Infinite.svelte";
   import VirtualTimeline from "$lib/components/timeline/VirtualTimeline.svelte";
   import {isVirtualTimelineEnabled} from "$lib/components/timeline/virtualGate";
-  import {trimFeedAtBorder} from "$lib/components/timeline/feedTrim";
+  import {releaseOldPosts} from "$lib/components/column/columnScroll";
   import {makeFeedKeys} from "$lib/components/timeline/feedKeys";
   import {appendSoloPage, soloFeedKey, visibleSoloKeys} from "$lib/merge/mergeSolo";
   import FeedLoadError from "$lib/components/timeline/FeedLoadError.svelte";
@@ -113,7 +112,7 @@
                               }
                           });
 
-                          releaseOldPosts();
+                          releaseOldPosts(column, columnState, isJunk);
                       });
               }
 
@@ -121,35 +120,6 @@
                   playSound(value?.post.indexedAt, column.lastRefresh, column.settings.playSound)
               }
           });
-  }
-
-  function getReleaseScrollElement(): HTMLElement {
-      if ($settings.design?.layout !== 'decks') {
-          return document.documentElement;
-      }
-      if (isJunk && column.scrollElement) {
-          return (column.scrollElement.closest(JUNK_SCROLL_SELECTOR) as HTMLElement) ?? column.scrollElement;
-      }
-      return column.scrollElement || document.documentElement;
-  }
-
-  function releaseOldPosts() {
-      if (column.data?.mergeSolo) {
-          return;
-      }
-
-      const scrollEl = getReleaseScrollElement();
-      const scrollTop = scrollEl?.scrollTop ?? 0;
-
-      if (scrollTop !== 0) {
-          return;
-      }
-
-      const plan = trimFeedAtBorder(columnState.getFeed(column.id), column.style);
-      if (plan) {
-          columnState.updateFeed(column.id, f => { f.splice(plan.spliceStart); });
-          column.data.cursor = plan.cursor;
-      }
   }
 
   async function getActors() {

@@ -40,7 +40,7 @@ export function firstLeafId(node: LayoutNode): string {
 
 function stripLegacy(col: any): Column {
     if (!col) return col;
-    const { splitColumn, splitRatio, ...rest } = col;
+    const { splitColumn, splitRatio, unreadCount, lastRefresh, ...rest } = col;
     return rest as Column;
 }
 
