@@ -17,6 +17,11 @@
     import FeedEmbed from "$lib/components/feeds/FeedEmbed.svelte";
     import {createThreadOpener} from "$lib/components/thread/threadNav";
     import {profileHintState} from "$lib/classes/profileHintState.svelte";
+    import { getNextUpdateDelay } from "../post/timelineUtil";
+    import { relativeTimeClock } from "../post/relativeTimeClock";
+    import { intlRelativeTimeFormatState } from "$lib/classes/intlRelativeTimeFormatState.svelte";
+    import Tooltip from "../ui/Tooltip.svelte";
+    import { formatDate } from "$lib/dateFormat";
 
     let { item, post, _agent } = $props();
 
@@ -26,6 +31,14 @@
     let isRepostsOpen = $state(false);
     let isAvatarExpended = $state(false);
     let displayedNotifications = $derived(isAvatarExpended ? item.notifications : item.notifications.slice(0, 11));
+
+    const relativeTime = $derived.by(() => {
+        const date = new Date(item.latestIndexedAt);
+        if (getNextUpdateDelay(date) !== null) {
+            relativeTimeClock.now;
+        }
+        return intlRelativeTimeFormatState.format({ laterDate: date });
+    });
 
     function handleClick() {
         if (item.reason === 'like') {
@@ -88,13 +101,30 @@
                 {/if}
             </div>
 
-            <h2 class="notifications-item__title">
-                <span class="notifications-item__name">
-                  <ProfileCardWrapper handle={item.notifications[0].author.handle} {_agent}>
-                    <a class="notifications-item__link" href="/profile/{item.notifications[0].author.did}" onclick={() => {profileHintState.set(item.notifications[0].author)}}>{item.notifications[0].author.displayName || item.notifications[0].author.handle}</a>
-                  </ProfileCardWrapper>
-                </span> {$_(getReasonText(item.notifications.length === 1 ? item.reason : item.reason + '_multiple'))}
-            </h2>
+            <div class="notifications-item__heading">
+                <h2 class="notifications-item__title">
+                    <span class="notifications-item__name">
+                    <ProfileCardWrapper handle={item.notifications[0].author.handle} {_agent}>
+                        <a class="notifications-item__link" href="/profile/{item.notifications[0].author.did}" onclick={() => {profileHintState.set(item.notifications[0].author)}}>{item.notifications[0].author.displayName || item.notifications[0].author.handle}</a>
+                    </ProfileCardWrapper>
+                    </span> {$_(getReasonText(item.notifications.length === 1 ? item.reason : item.reason + '_multiple'))}
+                </h2>
+
+                <div class="notifications-item__date">
+                    <Tooltip>
+                        {#snippet ref()}
+                            {#if $settings?.design.absoluteTime}
+                                {formatDate(new Date(item.latestIndexedAt), $settings.design?.datetimeFormat)}
+                            {:else}
+                                {relativeTime}
+                            {/if}
+                        {/snippet}
+                        {#snippet content()}
+                            <span aria-hidden="true">{formatDate(new Date(item.latestIndexedAt), "yyyy-MM-dd HH:mm:ss")}</span>
+                        {/snippet}
+                    </Tooltip>
+                </div>
+            </div>
 
             {#if (post)}
                 <div class="notifications-item__content">
