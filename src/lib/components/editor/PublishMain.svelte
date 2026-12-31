@@ -796,7 +796,7 @@
       initialImage={$settings?.general?.userLanguage === 'ko' ? '/kakizome-2027-ko.webp' : '/kakizome-2027.webp'}
       initialMode="annotate"
       initialTool="brush"
-      initialStrokeWidth={70}
+      initialStrokeWidth={60}
       initialColor="#000000"
       width={1200}
       height={700}
@@ -874,7 +874,7 @@
           background-color: currentColor;
           bottom: calc(100% - 4px);
       }
-      
+
       &:disabled {
           cursor: not-allowed;
           color: var(--border-color-1);
