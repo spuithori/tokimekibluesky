@@ -33,7 +33,7 @@
 
     const fanPresets = atmospherePresets.slice(0, 5);
 
-    let { onclose, onaction, footer = false } = $props();
+    let { onclose, onaction, onkakizome, footer = false } = $props();
     let el = $state();
     let placement = $derived.by(() => {
         if (footer) {
@@ -93,6 +93,13 @@
     }
 </script>
 
+{#snippet kakizomeBanner()}
+  <button class="kakizome-banner" type="button" onclick={onkakizome}>
+    <span aria-hidden="true">🎍</span>
+    {$_('kakizome_everyone')}
+  </button>
+{/snippet}
+
 {#snippet supportBanner()}
   <a class="support-banner" href="/settings/support" onclick={onclose}>
     <img class="support-banner__logo" src="/favicon.png" alt="" width="32" height="32" decoding="async">
@@ -141,6 +148,7 @@
     </dl>
 
     <div class="only-mobile">
+      {@render kakizomeBanner()}
       {@render appsBanner()}
       {@render supportBanner()}
     </div>
@@ -261,6 +269,7 @@
     </div>
 
     <div class="side-menu-item">
+      {@render kakizomeBanner()}
       {@render appsBanner()}
       {@render supportBanner()}
     </div>
@@ -377,6 +386,33 @@
           bottom: 0;
           left: -7.5px;
           margin: auto;
+      }
+  }
+
+  .kakizome-banner {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 168px;
+      min-height: 42px;
+      margin-top: 12px;
+      padding: 8px 12px;
+      border-radius: var(--border-radius-4);
+      background: linear-gradient(135deg, #e74c3c, #c0392b);
+      color: #fff;
+      font-size: 13px;
+      font-weight: bold;
+      line-height: 1.3;
+      text-align: left;
+      transition: box-shadow .15s ease;
+
+      @media (max-width: 767px) {
+          width: 180px;
+          min-height: 46px;
+      }
+
+      &:hover {
+          box-shadow: 0 4px 12px var(--box-shadow-color-1);
       }
   }
 

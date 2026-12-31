@@ -42,6 +42,7 @@
   import { CHOTTO_TEXT_MAX_BYTES, CHOTTO_TITLE_INPUT_MAX, autoTitle, utf8Length } from '$lib/chotto/chotto';
   import Pencil from '@lucide/svelte/icons/pencil';
   import ImageUploadItem from "$lib/components/editor/ImageUploadItem.svelte";
+  import { ImageEditor } from 'tokimeki-image-editor';
   import EmbedExternal from "$lib/components/post/EmbedExternal.svelte";
   import {publishState} from "$lib/classes/publishState.svelte";
   import {agentForDid, editTimeRemaining, formatEditRemaining} from "$lib/postEdit";
@@ -316,12 +317,13 @@
         const newImage = {
             id: crypto.randomUUID(),
             alt: '',
-            file: compressed,
+            file: blobObj.blob,
             base64: base64,
             isGif: false,
             width: blobObj.width,
             height: blobObj.height,
         };
+        post.video = undefined;
         post.images = [...post.images, newImage];
 
         const hashtag = '#TOKIMEKI書き初め';
@@ -710,6 +712,8 @@
         {/if}
 
         <div class="publish-tags">
+          <button class="kakizome-button" onclick={openKakizome}>🎍 {$_('kakizome')}</button>
+
           {@render langButton()}
 
           <div class="thread-gate-label-list" role="button" onclick={() => {isThreadGateOpen = !isThreadGateOpen}}>
@@ -785,6 +789,23 @@
     {/snippet}
   </Menu>
 {/snippet}
+
+{#if isKakizomeOpen}
+  <div class="kakizome-overlay">
+    <ImageEditor
+      initialImage={$settings?.general?.userLanguage === 'ko' ? '/kakizome-2027-ko.webp' : '/kakizome-2027.webp'}
+      initialMode="annotate"
+      initialTool="brush"
+      initialStrokeWidth={70}
+      initialColor="#000000"
+      width={1200}
+      height={700}
+      isStandalone={false}
+      onComplete={handleKakizomeComplete}
+      onCancel={handleKakizomeCancel}
+    ></ImageEditor>
+  </div>
+{/if}
 
 {#if (isLangSelectorOpen)}
   <LangSelectorModal onclose={() => {isLangSelectorOpen = false}} {post} persist={!edit}></LangSelectorModal>

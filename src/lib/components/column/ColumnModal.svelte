@@ -1,11 +1,10 @@
 <script lang="ts">
     import {_} from 'tokimeki-i18n';
-    import {agents, currentTimeline, settings} from '$lib/stores';
-    import { tick } from 'svelte';
+    import {agents} from '$lib/stores';
     import {accountsDb} from '$lib/db';
     import AgentsSelector from "$lib/components/acp/AgentsSelector.svelte";
     import {getColumnState} from "$lib/classes/columnState.svelte";
-    import {slotIndexOfColumn} from "$lib/classes/deckLayout";
+    import {revealColumn} from "$lib/revealColumn";
     import Modal from "$lib/components/ui/Modal.svelte";
     import ColumnCatalog from "$lib/components/column/catalog/ColumnCatalog.svelte";
     import {appState} from "$lib/classes/appState.svelte";
@@ -32,28 +31,11 @@
             currentAccount = value.primary ?? undefined;
         });
 
-    async function revealLastAdded() {
-        if (!lastAdded) {
-            return;
-        }
-        const id = lastAdded.id;
-        const slotIndex = slotIndexOfColumn(columns.slots, id);
-        if ($settings.design.layout !== 'decks') {
-            if (slotIndex !== -1) {
-                currentTimeline.set(slotIndex);
-            }
-            return;
-        }
-        await tick();
-        requestAnimationFrame(() => {
-            const el = document.querySelector<HTMLElement>(`[data-flip-id="${CSS.escape(id)}"]`);
-            el?.scrollIntoView({ inline: 'center', behavior: 'smooth' });
-        });
-    }
-
     function close() {
         onclose();
-        revealLastAdded();
+        if (lastAdded) {
+            revealColumn(columns, lastAdded.id);
+        }
     }
 
     function handleSelect(selected: { id: number | string }) {

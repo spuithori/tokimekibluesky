@@ -47,7 +47,7 @@
 {:else}
   {#each images as image}
     <div class="single-image">
-      <img src="{image.fullsize}" alt="{image.alt}" width={image?.aspectRatio?.width} height={image?.aspectRatio?.height}>
+      <img loading="lazy" src="{image.fullsize}" alt="{image.alt}" width={image?.aspectRatio?.width} height={image?.aspectRatio?.height}>
       {#if image.alt}
         <div class="image-labels">
           <span class="alt-badge" title={image.alt}>ALT</span>

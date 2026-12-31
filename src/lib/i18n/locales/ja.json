@@ -1281,6 +1281,7 @@
     "poll_message_for_external": "投票しよう",
     "poll_media_conflict": "投票と画像/動画は同時に投稿できません",
     "kakizome": "書き初め",
+    "kakizome_everyone": "みんなの書き初め",
     "kaku_draw_title": "お絵かき投稿",
     "kaku_notice": "この機能は「カクトキメキ」のサービスを利用しています。投稿ボタンを押すと、カクトキメキにお絵かきが投稿されます。",
     "kaku_description_label": "キャプション",

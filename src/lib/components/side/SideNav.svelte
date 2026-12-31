@@ -1,4 +1,7 @@
 <script lang="ts">
+  import {_} from 'tokimeki-i18n';
+  import {toast} from 'svelte-sonner';
+  import {page} from '$app/state';
   import {agent, currentTimeline, settings} from '$lib/stores';
   import {smoothScrollToTopGuarded} from '$lib/components/virtual/scroll-helpers';
   import Search from '@lucide/svelte/icons/search';
@@ -25,6 +28,8 @@
   import { goto } from "$app/navigation";
   import {getColumnState} from "$lib/classes/columnState.svelte";
   import type {Column} from "$lib/types/column";
+  import {makeColumn} from "$lib/components/column/catalog/columnCatalog";
+  import {revealColumn} from "$lib/revealColumn";
   import SideNotification from "$lib/components/side/SideNotification.svelte";
   import SideColumns from "$lib/components/side/SideColumns.svelte";
   import SideTopic from "$lib/components/side/SideTopic.svelte";
@@ -42,6 +47,7 @@
   let isTopicModalOpen = $state(false);
   let isMenuOpen = $state(false);
   const columnState = getColumnState();
+  const junkColumnState = getColumnState(true);
 
   async function handleMenuAction(item: SideItem) {
       isMenuOpen = false;
@@ -101,6 +107,32 @@
               sideState.callOpen = !sideState.callOpen;
               break;
       }
+  }
+
+  async function openKakizomeColumn() {
+      isMenuOpen = false;
+
+      const query = '#TOKIMEKI書き初め';
+      let column = columnState.columns.find(({algorithm, style}) => algorithm.type === 'search' && algorithm.algorithm === query && style === 'media');
+
+      if (!column) {
+          const base = makeColumn($agent.did() as string, $agent.handle() ?? '', {
+              type: 'search',
+              algorithm: query,
+              name: $_('kakizome_everyone'),
+              sort: 'latest',
+              searchFilters: {hasMedia: true},
+          });
+          column = {...base, style: 'media', settings: {...base.settings, mediaColumns: 1}};
+          columnState.add(column);
+          toast.success($_('column_added'));
+      }
+
+      if (page.url.pathname !== '/') {
+          junkColumnState.removeAll();
+          await goto('/', {noScroll: true});
+      }
+      revealColumn(columnState, column.id);
   }
 
   function handleRefresh() {
@@ -169,7 +201,7 @@
     </button>
 
     {#if (isMenuOpen)}
-      <SideMenu {footer} onclose={() => isMenuOpen = false} onaction={handleMenuAction}></SideMenu>
+      <SideMenu {footer} onclose={() => isMenuOpen = false} onaction={handleMenuAction} onkakizome={openKakizomeColumn}></SideMenu>
     {/if}
   </li>
 </ul>
