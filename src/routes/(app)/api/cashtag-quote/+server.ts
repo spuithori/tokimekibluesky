@@ -4,7 +4,7 @@ import type { RequestHandler } from './$types';
 const CRYPTO_SYMBOLS = new Set([
     'BTC', 'ETH', 'SOL', 'XRP', 'DOGE', 'ADA', 'DOT', 'LINK', 'AVAX', 'MATIC',
     'LTC', 'UNI', 'SHIB', 'ATOM', 'FIL', 'APT', 'ARB', 'OP', 'SUI', 'NEAR',
-    'BNB', 'TRX', 'TON', 'PEPE', 'WIF', 'BONK',
+    'BNB', 'TRX', 'TON', 'PEPE', 'WIF', 'BONK', 'XNO',
 ]);
 
 const CRYPTO_NAMES: Record<string, string> = {
@@ -13,6 +13,7 @@ const CRYPTO_NAMES: Record<string, string> = {
     LTC: 'Litecoin', UNI: 'Uniswap', SHIB: 'Shiba Inu', ATOM: 'Cosmos', FIL: 'Filecoin',
     APT: 'Aptos', ARB: 'Arbitrum', OP: 'Optimism', SUI: 'Sui', NEAR: 'NEAR Protocol',
     BNB: 'BNB', TRX: 'TRON', TON: 'Toncoin', PEPE: 'Pepe', WIF: 'dogwifhat', BONK: 'Bonk',
+    XNO: 'Nano',
 };
 
 interface CacheEntry {
